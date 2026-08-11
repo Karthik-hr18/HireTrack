@@ -245,7 +245,4 @@ Created & maintained by **Karthik H R** ([@Karthik-hr18](https://github.com/Kart
 
 ---
 
-## License
-
-This project is licensed under the [MIT License](LICENSE).
 
