@@ -1,1 +1,0 @@
-"""Prompt for job analysis."""

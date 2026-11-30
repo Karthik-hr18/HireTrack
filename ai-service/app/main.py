@@ -1,17 +1,30 @@
 """FastAPI application entry point."""
 
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
 from fastapi import FastAPI
 
-from app.api.routes import (
-    candidate_matching,
-    health,
-    job_analysis,
-    resume_parser,
+from app.ai.llm_client import get_gemini_client
+from app.api.routes import health, internal
+from app.core.config import get_settings
+from app.core.logging import configure_logging
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Validate configuration and initialize the reusable SDK client on startup."""
+    configure_logging()
+    get_settings()
+    get_gemini_client()
+    yield
+
+
+app = FastAPI(
+    title="HireTrack AI Service",
+    version="0.1.0",
+    lifespan=lifespan,
 )
 
-app = FastAPI(title="HireTrack AI Service")
-
 app.include_router(health.router)
-app.include_router(job_analysis.router, prefix="/api")
-app.include_router(resume_parser.router, prefix="/api")
-app.include_router(candidate_matching.router, prefix="/api")
+app.include_router(internal.router)
