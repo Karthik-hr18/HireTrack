@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { Request, Response } from 'express';
+import * as aiServiceClient from '../services/aiServiceClient';
 import { User } from '../models/User';
 import { Job } from '../models/Job';
 import { Application } from '../models/Application';
@@ -24,6 +25,32 @@ describe('Application Lifecycle & Pipeline State Machine Integration Tests', () 
   let candidateId: string;
   let jobId: string;
   let createdAppId: string;
+
+  beforeEach(() => {
+    vi.spyOn(aiServiceClient, 'parseResumeWithAI').mockResolvedValue({
+      parsedProfile: {
+        skills: [],
+        education: [],
+        experience: [],
+        projects: [],
+        certifications: []
+      },
+      modelVersion: 'test-model'
+    });
+    vi.spyOn(aiServiceClient, 'matchCandidateWithAI').mockResolvedValue({
+      assessment: {
+        matchedSkills: [],
+        missingEvidence: [],
+        explanation: 'No matching evidence to assess.'
+      },
+      modelVersion: 'test-model',
+      promptVersion: 'test-prompt'
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
@@ -74,7 +101,15 @@ describe('Application Lifecycle & Pipeline State Machine Integration Tests', () 
       minExperience: 2,
       maxExperience: 5,
       status: 'open',
-      createdBy: admin._id
+      createdBy: admin._id,
+      aiAnalysis: {
+        status: 'COMPLETED',
+        requirements: {
+          skills: [],
+          qualifications: [],
+          experienceRequirements: []
+        }
+      }
     });
     jobId = job._id.toString();
   });

@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { createHash } from 'crypto';
 import dotenv from 'dotenv';
 import * as cloudinaryStorage from '../config/cloudinary';
+import * as aiServiceClient from '../services/aiServiceClient';
 import { Resume } from '../models/Resume';
 import { User } from '../models/User';
 import { getOrCreateResume } from '../services/resumeService';
@@ -50,6 +51,19 @@ describe('Resume upload deduplication', () => {
     vi.restoreAllMocks();
   });
 
+  beforeEach(() => {
+    vi.spyOn(aiServiceClient, 'parseResumeWithAI').mockResolvedValue({
+      parsedProfile: {
+        skills: [{ name: 'TypeScript', category: 'Programming Language' }],
+        education: [],
+        experience: [],
+        projects: [],
+        certifications: []
+      },
+      modelVersion: 'test-model'
+    });
+  });
+
   afterAll(async () => {
     await Resume.deleteMany({ candidateId: { $in: [firstCandidateId, secondCandidateId] } });
     await User.deleteMany({ _id: { $in: [firstCandidateId, secondCandidateId] } });
@@ -72,8 +86,11 @@ describe('Resume upload deduplication', () => {
 
     expect(created._id.toString()).toBe(reused._id.toString());
     expect(created.fileHash).toBe(createHash('sha256').update(content).digest('hex'));
-    expect(created.parsingStatus).toBe('PENDING');
-    expect(created.parsedProfile.skills).toEqual([]);
+    expect(created.parsingStatus).toBe('COMPLETED');
+    expect(created.parsedProfile.skills).toHaveLength(1);
+    expect(created.parsedProfile.skills[0].name).toBe('TypeScript');
+    expect(created.parsedProfile.skills[0].category).toBe('Programming Language');
+    expect(created.modelVersion).toBe('test-model');
     expect(upload).toHaveBeenCalledTimes(1);
     expect(await Resume.countDocuments({ candidateId: firstCandidateId })).toBe(1);
   });

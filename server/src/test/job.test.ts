@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { Request, Response } from 'express';
+import * as aiServiceClient from '../services/aiServiceClient';
 import { User } from '../models/User';
 import { Job } from '../models/Job';
 import { ActivityLog } from '../models/ActivityLog';
@@ -13,6 +14,21 @@ describe('Job CRUD & Visibility Gating Tests', () => {
   let adminId: string;
   let candidateId: string;
   let createdJobId: string;
+
+  beforeEach(() => {
+    vi.spyOn(aiServiceClient, 'analyzeJobWithAI').mockResolvedValue({
+      analysis: {
+        skills: [],
+        qualifications: [],
+        experienceRequirements: []
+      },
+      modelVersion: 'test-model'
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
