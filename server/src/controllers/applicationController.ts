@@ -6,10 +6,11 @@ import { ActivityLog } from '../models/ActivityLog';
 import { Interview } from '../models/Interview';
 import { Scorecard } from '../models/Scorecard';
 import { v2 as cloudinary } from 'cloudinary';
-import { performCloudinaryUpload } from '../config/cloudinary';
+import { getOrCreateResume } from '../services/resumeService';
 import { ApplySchema, RecruiterAddCandidateSchema, RejectApplicationSchema, PipelineStage } from '@hiretrack/shared';
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { processCandidateMatching } from '../services/candidateMatchingService';
 
 type PipelineStageType = z.infer<typeof PipelineStage>;
 
@@ -82,9 +83,11 @@ export const applyToJob = async (req: Request, res: Response, next: NextFunction
       });
     }
 
-    // Upload resume to Cloudinary
-    const uploadResult = await performCloudinaryUpload(req.file.buffer, req.file.originalname);
-    const resumeUrl = uploadResult.secure_url;
+    const resume = await getOrCreateResume(
+      new mongoose.Types.ObjectId(req.user.id),
+      req.file.buffer,
+      req.file.originalname
+    );
 
     // Create the application document
     const application = await Application.create({
@@ -92,11 +95,12 @@ export const applyToJob = async (req: Request, res: Response, next: NextFunction
       job: new mongoose.Types.ObjectId(jobId),
       source: source || 'careers_page',
       stage: 'applied',
-      resumeUrl,
-      cloudinaryPublicId: uploadResult.public_id || '',
-      cloudinaryAssetId: uploadResult.asset_id || '',
-      cloudinaryResourceType: uploadResult.resource_type || 'raw',
-      cloudinaryType: uploadResult.type || 'upload',
+      resumeId: resume._id,
+      resumeUrl: resume.fileUrl,
+      cloudinaryPublicId: resume.publicId || '',
+      cloudinaryAssetId: resume.assetId || '',
+      cloudinaryResourceType: resume.resourceType || 'raw',
+      cloudinaryType: resume.deliveryType || 'upload',
       resumeSnapshotAt: new Date(),
       phone: validatedData.phone,
       country: validatedData.country,
@@ -120,6 +124,9 @@ export const applyToJob = async (req: Request, res: Response, next: NextFunction
       actor: new mongoose.Types.ObjectId(req.user.id),
       metadata: { from: null, to: 'applied' }
     });
+
+    // Generate AI candidate-job matching assessment.
+    await processCandidateMatching(application._id);
 
     // Populate job details to return the updated record
     const populatedApp = await Application.findById(application._id)
@@ -674,9 +681,11 @@ export const recruiterAddCandidate = async (req: Request, res: Response, next: N
       });
     }
 
-    // Upload resume to Cloudinary
-    const uploadResult = await performCloudinaryUpload(req.file.buffer, req.file.originalname);
-    const resumeUrl = uploadResult.secure_url;
+    const resume = await getOrCreateResume(
+      candidateUser._id,
+      req.file.buffer,
+      req.file.originalname
+    );
 
     // Create Application
     const application = await Application.create({
@@ -684,11 +693,12 @@ export const recruiterAddCandidate = async (req: Request, res: Response, next: N
       job: new mongoose.Types.ObjectId(jobId),
       source: source || 'referral',
       stage: 'applied',
-      resumeUrl,
-      cloudinaryPublicId: uploadResult.public_id || '',
-      cloudinaryAssetId: uploadResult.asset_id || '',
-      cloudinaryResourceType: uploadResult.resource_type || 'raw',
-      cloudinaryType: uploadResult.type || 'upload',
+      resumeId: resume._id,
+      resumeUrl: resume.fileUrl,
+      cloudinaryPublicId: resume.publicId || '',
+      cloudinaryAssetId: resume.assetId || '',
+      cloudinaryResourceType: resume.resourceType || 'raw',
+      cloudinaryType: resume.deliveryType || 'upload',
       resumeSnapshotAt: new Date(),
       phone,
       country,
@@ -720,6 +730,9 @@ export const recruiterAddCandidate = async (req: Request, res: Response, next: N
         referrerName: referrerName || undefined
       }
     });
+
+    // Generate AI candidate-job matching assessment.
+    await processCandidateMatching(application._id);
 
     const populatedApp = await Application.findById(application._id)
       .populate('candidate', 'name email')

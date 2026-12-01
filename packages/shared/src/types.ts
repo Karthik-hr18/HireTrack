@@ -38,6 +38,7 @@ export interface JobEntity {
   hiringProgress?: number;
   staffingStatus?: 'fully_staffed' | 'overstaffed' | 'need_resourcing';
   status: 'open' | 'closed';
+  aiAnalysis?: JobAiAnalysis;
   createdBy?: UserSummary | string;
   candidateCount?: number;
   deletedAt?: Date | string | null;
@@ -60,6 +61,8 @@ export interface ApplicationEntity {
   address: string;
   experience: number;
   resumeUrl: string;
+  resumeId?: string;
+  aiMatching?: ApplicationAiMatching;
   linkedinUrl: string;
   githubUrl?: string;
   portfolioUrl?: string;
@@ -74,6 +77,102 @@ export interface ApplicationEntity {
   employment?: EmploymentInfo;
   interviews?: InterviewEntity[];
   scorecards?: ScorecardEntity[];
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export type AiProcessingStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+export interface JobAiSkill {
+  name: string;
+  importance: 'HIGH' | 'MEDIUM' | 'LOW';
+  evidenceExpected: string;
+}
+
+export interface JobAiAnalysis {
+  status: AiProcessingStatus;
+  requirements: {
+    skills: JobAiSkill[];
+    qualifications: string[];
+    experienceRequirements: string[];
+  };
+  modelVersion?: string;
+  promptVersion?: string;
+  analyzedAt?: Date | string;
+}
+
+export interface ApplicationAiMatching {
+  status: AiProcessingStatus;
+  score?: number;
+  matchedSkills: string[];
+  missingEvidence: string[];
+  explanation?: string;
+  modelVersion?: string;
+  promptVersion?: string;
+  assessedAt?: Date | string;
+}
+
+export interface ResumeSkill {
+  name: string;
+  category?: string;
+  proficiency?: string;
+  yearsOfExperience?: number;
+}
+
+export interface ResumeEducation {
+  institution: string;
+  degree?: string;
+  fieldOfStudy?: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
+}
+
+export interface ResumeExperience {
+  company: string;
+  title: string;
+  location?: string;
+  startDate?: string;
+  endDate?: string;
+  description?: string;
+  achievements: string[];
+}
+
+export interface ResumeProject {
+  name: string;
+  description?: string;
+  technologies: string[];
+  url?: string;
+}
+
+export interface ResumeCertification {
+  name: string;
+  issuingOrganization?: string;
+  issueDate?: string;
+  expirationDate?: string;
+  credentialId?: string;
+  credentialUrl?: string;
+}
+
+export interface ResumeEntity {
+  _id: string;
+  candidateId: string;
+  fileUrl: string;
+  publicId?: string;
+  assetId?: string;
+  resourceType: string;
+  deliveryType: string;
+  fileHash: string;
+  parsedProfile: {
+    skills: ResumeSkill[];
+    education: ResumeEducation[];
+    experience: ResumeExperience[];
+    projects: ResumeProject[];
+    certifications: ResumeCertification[];
+  };
+  parsingStatus: AiProcessingStatus;
+  modelVersion?: string;
+  parsedAt?: Date | string;
   createdAt: Date | string;
   updatedAt: Date | string;
 }

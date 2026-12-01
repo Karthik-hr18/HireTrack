@@ -10,6 +10,7 @@ import { RejectionCard } from './RejectionCard';
 import { getNormalizedPdfUrl } from '../../../utils/pdfUtils';
 import { PdfViewer } from '../../../components/ui/PdfViewer';
 import { renderSourceBadge } from './CandidateRow';
+import type { ApplicationAiMatching } from '@hiretrack/shared';
 
 // ─── Tab configuration ────────────────────────────────────────────────────────
 export type DetailTab =
@@ -36,6 +37,7 @@ export interface DetailApplication {
   source: string;
   experience: number;
   resumeUrl?: string;
+  aiMatching?: ApplicationAiMatching;
   phone?: string;
   address?: string;
   country?: string;
@@ -386,6 +388,140 @@ export const CandidateDetailPanel: React.FC<CandidateDetailPanelProps> = ({
 };
 
 // ─── Tab content router ───────────────────────────────────────────────────────
+interface AiMatchingAssessmentProps {
+  assessment: ApplicationAiMatching;
+}
+
+const AiMatchingAssessment: React.FC<AiMatchingAssessmentProps> = ({ assessment }) => {
+  const statusDetails = {
+    PENDING: {
+      label: 'Pending',
+      className: 'pending',
+      message: 'The assessment has not started yet.'
+    },
+    PROCESSING: {
+      label: 'Processing',
+      className: 'processing',
+      message: 'The assessment is in progress. Reopen this application to refresh its status.'
+    },
+    COMPLETED: {
+      label: 'Completed',
+      className: 'completed',
+      message: ''
+    },
+    FAILED: {
+      label: 'Unavailable',
+      className: 'failed',
+      message: 'The AI assessment could not be completed. Continue reviewing the application and resume.'
+    }
+  }[assessment.status] ?? {
+    label: 'Status unavailable',
+    className: 'pending',
+    message: 'The assessment status could not be read.'
+  };
+
+  const score =
+    typeof assessment.score === 'number' &&
+    Number.isFinite(assessment.score) &&
+    assessment.score >= 0 &&
+    assessment.score <= 100
+      ? Math.round(assessment.score)
+      : null;
+  const matchedSkills = Array.isArray(assessment.matchedSkills)
+    ? assessment.matchedSkills
+        .filter((skill): skill is string => typeof skill === 'string')
+        .map((skill) => skill.trim())
+        .filter(Boolean)
+    : [];
+  const missingEvidence = Array.isArray(assessment.missingEvidence)
+    ? assessment.missingEvidence
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+  const explanation =
+    typeof assessment.explanation === 'string' ? assessment.explanation.trim() : '';
+  const hasCompletedDetails =
+    score !== null ||
+    matchedSkills.length > 0 ||
+    missingEvidence.length > 0 ||
+    explanation.length > 0;
+
+  return (
+    <section className="detail-section ai-match-card" aria-labelledby="ai-match-title">
+      <div className="ai-match-card__header">
+        <h4 className="detail-section__title" id="ai-match-title">AI candidate match</h4>
+        <span className={`ai-match-status ai-match-status--${statusDetails.className}`}>
+          {statusDetails.label}
+        </span>
+      </div>
+
+      {statusDetails.message && (
+        <p className="ai-match-card__message" role="status">{statusDetails.message}</p>
+      )}
+
+      {assessment.status === 'COMPLETED' && (
+        <>
+          {!hasCompletedDetails && (
+            <p className="ai-match-card__message">
+              The assessment completed, but no details are available.
+            </p>
+          )}
+          {score !== null && (
+            <div className="ai-match-score">
+              <div className="ai-match-score__header">
+                <span className="ai-match-score__label">Evidence match score</span>
+                <strong>{score}<span className="ai-match-score__out-of"> / 100</span></strong>
+              </div>
+              <div
+                className="ai-match-score__track"
+                role="progressbar"
+                aria-label="Evidence match score"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={score}
+              >
+                <span className="ai-match-score__fill" style={{ width: `${score}%` }} />
+              </div>
+              <p className="ai-match-card__note">
+                Reflects resume evidence against identified job requirements; it is not a hiring probability.
+              </p>
+            </div>
+          )}
+
+          {(matchedSkills.length > 0 || missingEvidence.length > 0) && (
+            <div className="ai-match-lists">
+              {matchedSkills.length > 0 && (
+                <div className="ai-match-list ai-match-list--matched">
+                  <h5 className="ai-match-list__title">Matched skills</h5>
+                  <ul>
+                    {matchedSkills.map((skill, index) => <li key={`${skill}-${index}`}>{skill}</li>)}
+                  </ul>
+                </div>
+              )}
+              {missingEvidence.length > 0 && (
+                <div className="ai-match-list ai-match-list--missing">
+                  <h5 className="ai-match-list__title">Missing evidence</h5>
+                  <ul>
+                    {missingEvidence.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {explanation && (
+            <div className="ai-match-explanation">
+              <h5 className="ai-match-list__title">AI assessment</h5>
+              <p>{explanation}</p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
+
 interface TabContentProps {
   tab: DetailTab;
   detail: ApplicationDetail;
@@ -461,6 +597,10 @@ const TabContent: React.FC<TabContentProps> = ({
               onScheduleClick={() => setActionState('scheduling')}
               submittingAction={submittingAction}
             />
+          )}
+
+          {(isAdmin || isRecruiter) && app.aiMatching && (
+            <AiMatchingAssessment assessment={app.aiMatching} />
           )}
 
           {/* Candidate Snapshot */}

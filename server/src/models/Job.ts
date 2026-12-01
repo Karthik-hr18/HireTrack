@@ -1,4 +1,27 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import { AiProcessingStatus } from '@hiretrack/shared';
+
+export type AiRequirementImportance = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface IJobAiSkill {
+  name: string;
+  importance: AiRequirementImportance;
+  evidenceExpected: string;
+}
+
+export interface IJobAiRequirements {
+  skills: IJobAiSkill[];
+  qualifications: string[];
+  experienceRequirements: string[];
+}
+
+export interface IJobAiAnalysis {
+  status: AiProcessingStatus;
+  requirements: IJobAiRequirements;
+  modelVersion?: string;
+  promptVersion?: string;
+  analyzedAt?: Date;
+}
 
 export interface IJob extends Document {
   title: string;
@@ -14,9 +37,47 @@ export interface IJob extends Document {
   status: 'open' | 'closed';
   createdBy: mongoose.Types.ObjectId;
   deletedAt?: Date | null;
+  aiAnalysis?: IJobAiAnalysis;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const JobAiSkillSchema = new Schema<IJobAiSkill>(
+  {
+    name: { type: String, required: true, trim: true },
+    importance: { type: String, required: true, enum: ['HIGH', 'MEDIUM', 'LOW'] },
+    evidenceExpected: { type: String, required: true, trim: true }
+  },
+  { _id: false }
+);
+
+const JobAiRequirementsSchema = new Schema<IJobAiRequirements>(
+  {
+    skills: { type: [JobAiSkillSchema], default: [] },
+    qualifications: { type: [String], default: [] },
+    experienceRequirements: { type: [String], default: [] }
+  },
+  { _id: false }
+);
+
+const JobAiAnalysisSchema = new Schema<IJobAiAnalysis>(
+  {
+    status: {
+      type: String,
+      required: true,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+      default: 'PENDING'
+    },
+    requirements: {
+      type: JobAiRequirementsSchema,
+      default: () => ({ skills: [], qualifications: [], experienceRequirements: [] })
+    },
+    modelVersion: { type: String, trim: true },
+    promptVersion: { type: String, trim: true },
+    analyzedAt: { type: Date }
+  },
+  { _id: false }
+);
 
 const JobSchema: Schema = new Schema(
   {
@@ -31,7 +92,11 @@ const JobSchema: Schema = new Schema(
     requiredHeadcount: { type: Number, default: 5, required: true },
     status: { type: String, required: true, enum: ['open', 'closed'], default: 'open', index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    deletedAt: { type: Date, default: null }
+    deletedAt: { type: Date, default: null },
+    aiAnalysis: {
+      type: JobAiAnalysisSchema,
+      default: () => ({ status: 'PENDING' })
+    }
   },
   {
     timestamps: true

@@ -5,6 +5,7 @@ import { Request, Response } from 'express';
 import { User } from '../models/User';
 import { Job } from '../models/Job';
 import { Application } from '../models/Application';
+import { Resume } from '../models/Resume';
 import { ActivityLog } from '../models/ActivityLog';
 import {
   applyToJob,
@@ -79,6 +80,7 @@ describe('Application Lifecycle & Pipeline State Machine Integration Tests', () 
   });
 
   afterAll(async () => {
+    await Resume.deleteMany({ candidateId: candidateId });
     await User.deleteMany({ email: /@test-app\.com$/ });
     await Job.deleteMany({ _id: jobId });
     await Application.deleteMany({ candidate: candidateId });
@@ -128,6 +130,14 @@ describe('Application Lifecycle & Pipeline State Machine Integration Tests', () 
     expect(responseData.phone).toBe('9876543210');
     expect(responseData.experience).toBe(3);
     createdAppId = (responseData._id as { toString(): string }).toString();
+
+    const application = await Application.findById(createdAppId);
+    expect(application?.resumeId).toBeDefined();
+    const resume = await Resume.findById(application?.resumeId);
+    expect(resume?.candidateId.toString()).toBe(candidateId);
+    expect(resume?.fileHash).toBe(
+      'd415148767dacba1e20fb9798f527b30423b2977154b38f606169be5aa8a780f'
+    );
 
     // Verify stage_changed activity log was generated
     const log = await ActivityLog.findOne({ entityId: createdAppId, action: 'stage_changed' });

@@ -1,5 +1,10 @@
 import mongoose, { Schema, Document } from 'mongoose';
-import { ApplicationSourceType, PipelineStageType, RejectionReasonType } from '@hiretrack/shared';
+import {
+  AiProcessingStatus,
+  ApplicationSourceType,
+  PipelineStageType,
+  RejectionReasonType
+} from '@hiretrack/shared';
 
 export interface IApplicationNote {
   author: mongoose.Types.ObjectId;
@@ -19,6 +24,17 @@ export interface IEmploymentInfo {
   shift?: string;
 }
 
+export interface IApplicationAiMatching {
+  status: AiProcessingStatus;
+  score?: number;
+  matchedSkills: string[];
+  missingEvidence: string[];
+  explanation?: string;
+  modelVersion?: string;
+  promptVersion?: string;
+  assessedAt?: Date;
+}
+
 export interface IApplication extends Document {
   candidate: mongoose.Types.ObjectId;
   job: mongoose.Types.ObjectId;
@@ -29,7 +45,9 @@ export interface IApplication extends Document {
   cloudinaryAssetId?: string;
   cloudinaryResourceType?: string;
   cloudinaryType?: string;
+  resumeId?: mongoose.Types.ObjectId;
   resumeSnapshotAt: Date;
+  aiMatching?: IApplicationAiMatching;
   phone: string;
   country: string;
   address: string;
@@ -78,6 +96,25 @@ const ApplicationNoteSchema = new Schema({
   createdAt: { type: Date, required: true, default: Date.now }
 });
 
+const ApplicationAiMatchingSchema = new Schema<IApplicationAiMatching>(
+  {
+    status: {
+      type: String,
+      required: true,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+      default: 'PENDING'
+    },
+    score: { type: Number },
+    matchedSkills: { type: [String], default: [] },
+    missingEvidence: { type: [String], default: [] },
+    explanation: { type: String, default: '' },
+    modelVersion: { type: String, trim: true },
+    promptVersion: { type: String, trim: true },
+    assessedAt: { type: Date }
+  },
+  { _id: false }
+);
+
 const ApplicationSchema: Schema = new Schema(
   {
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -112,7 +149,12 @@ const ApplicationSchema: Schema = new Schema(
     cloudinaryAssetId: { type: String, default: '' },
     cloudinaryResourceType: { type: String, default: 'raw' },
     cloudinaryType: { type: String, default: 'upload' },
+    resumeId: { type: Schema.Types.ObjectId, ref: 'Resume' },
     resumeSnapshotAt: { type: Date, required: true, default: Date.now },
+    aiMatching: {
+      type: ApplicationAiMatchingSchema,
+      default: () => ({ status: 'PENDING' })
+    },
     phone: { type: String, required: true },
     country: { type: String, required: true },
     address: { type: String, required: true },

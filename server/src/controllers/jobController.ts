@@ -3,7 +3,54 @@ import { Job } from '../models/Job';
 import { Application } from '../models/Application';
 import { ActivityLog } from '../models/ActivityLog';
 import { CreateJobSchema, UpdateJobSchema } from '@hiretrack/shared';
+import { analyzeJobWithAI } from '../services/aiServiceClient';
 import mongoose from 'mongoose';
+
+const processJobAnalysis = async (job: InstanceType<typeof Job>) => {
+  job.aiAnalysis = {
+    status: 'PROCESSING',
+    requirements: {
+      skills: [],
+      qualifications: [],
+      experienceRequirements: []
+    }
+  };
+
+  await job.save();
+
+  try {
+    const result = await analyzeJobWithAI({
+      title: job.title,
+      description: job.description,
+      requirements: job.requirements,
+      minExperience: job.minExperience,
+      maxExperience: job.maxExperience
+    });
+
+    job.aiAnalysis = {
+      status: 'COMPLETED',
+      requirements: result.analysis,
+      modelVersion: result.modelVersion,
+      promptVersion: 'job-analysis-v1',
+      analyzedAt: new Date()
+    };
+
+  } catch (error) {
+    console.error('Job AI analysis failed:', error);
+
+    job.aiAnalysis = {
+      status: 'FAILED',
+      requirements: {
+        skills: [],
+        qualifications: [],
+        experienceRequirements: []
+      },
+      promptVersion: 'job-analysis-v1'
+    };
+  }
+
+  await job.save();
+};
 
 export const createJob = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -19,6 +66,8 @@ export const createJob = async (req: Request, res: Response, next: NextFunction)
       createdBy: new mongoose.Types.ObjectId(req.user.id),
       deletedAt: null
     });
+
+    await processJobAnalysis(job);
 
     // Write to ActivityLog
     await ActivityLog.create({
@@ -188,10 +237,25 @@ export const updateJob = async (req: Request, res: Response, next: NextFunction)
     }
 
     const previousStatus = job.status;
+    const shouldReanalyze =
+      (validatedData.title !== undefined &&
+        validatedData.title !== job.title) ||
+      (validatedData.description !== undefined &&
+        validatedData.description !== job.description) ||
+      (validatedData.requirements !== undefined &&
+        validatedData.requirements !== job.requirements) ||
+      (validatedData.minExperience !== undefined &&
+        validatedData.minExperience !== job.minExperience) ||
+      (validatedData.maxExperience !== undefined &&
+        validatedData.maxExperience !== job.maxExperience);
 
     // Apply updates
     Object.assign(job, validatedData);
     await job.save();
+
+    if (shouldReanalyze) {
+      await processJobAnalysis(job);
+    }
 
     // Log update action
     const metadata: Record<string, unknown> = { title: job.title };

@@ -2,6 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 
+from app.ai.job_analyzer import JobAnalysis
+from app.api.routes import internal
 from app.core.config import Settings, get_settings
 from app.main import app
 
@@ -46,6 +48,40 @@ def test_internal_endpoint_accepts_configured_token(
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_job_analysis_endpoint_accepts_job_details(
+    configured_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    received: dict[str, object] = {}
+
+    async def fake_analyze_job(**kwargs: object) -> JobAnalysis:
+        received.update(kwargs)
+        return JobAnalysis()
+
+    monkeypatch.setattr(internal, "analyze_job", fake_analyze_job)
+
+    response = configured_client.post(
+        "/internal/job/analyze",
+        headers={"X-Internal-Service-Token": "test-internal-token"},
+        json={
+            "title": "Software Engineer",
+            "description": "Build software",
+            "requirements": "Python",
+            "minExperience": 1,
+            "maxExperience": 5,
+        },
+    )
+
+    assert response.status_code == 200
+    assert received == {
+        "title": "Software Engineer",
+        "description": "Build software",
+        "requirements": "Python",
+        "min_experience": 1,
+        "max_experience": 5,
+    }
 
 
 def test_settings_require_nonblank_credentials() -> None:
