@@ -17,7 +17,8 @@
     "build": "npm run build:shared && npm run build:server && npm run build:client",
     "db:seed": "npm run db:seed -w server",
     "test": "npm run test -w server",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "docs:pdf": "node scripts/convert_to_pdf.js"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.65.0",
