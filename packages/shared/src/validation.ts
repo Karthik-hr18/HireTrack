@@ -188,3 +188,26 @@ export const SubmitScorecardSchema = z.object({
   salaryOffered: z.number().nonnegative().optional()
 });
 export type SubmitScorecardInput = z.infer<typeof SubmitScorecardSchema>;
+
+export const assistantCitationSchema = z.object({
+  sourceTitle: z.string().min(1),
+  pageNumber: z.number().int().positive(),
+  snippet: z.string().optional(),
+});
+
+export const assistantChatRequestSchema = z.object({
+  question: z
+    .string()
+    .trim()
+    .min(1, 'Please enter a question.')
+    .max(800, 'Question must be 800 characters or fewer.'),
+});
+
+export const assistantChatResponseSchema = z.object({
+  answer: z.string().min(1),
+  citations: z.array(assistantCitationSchema).default([]),
+});
+
+export type AssistantCitation = z.infer<typeof assistantCitationSchema>;
+export type AssistantChatRequest = z.infer<typeof assistantChatRequestSchema>;
+export type AssistantChatResponse = z.infer<typeof assistantChatResponseSchema>;
