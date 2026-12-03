@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr
     gemini_model: str
     internal_service_token: SecretStr
+    gemini_embedding_model: str = "gemini-embedding-001"
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,

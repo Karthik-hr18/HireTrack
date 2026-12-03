@@ -50,6 +50,69 @@ def test_internal_endpoint_accepts_configured_token(
     assert response.json() == {"status": "ok"}
 
 
+def test_rag_embedding_endpoint_returns_embedding(
+    configured_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(internal, "embed_text", lambda text: [0.1, 0.2])
+
+    response = configured_client.post(
+        "/internal/rag/embed",
+        headers={"X-Internal-Service-Token": "test-internal-token"},
+        json={"text": "Hiring process"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"embedding": [0.1, 0.2]}
+
+
+def test_rag_answer_endpoint_returns_grounded_answer(
+    configured_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        internal,
+        "generate_grounded_answer",
+        lambda question, chunks: {
+            "answer": "Apply through the careers page.",
+            "citations": [
+                {
+                    "sourceTitle": "Hiring Guide",
+                    "pageNumber": 1,
+                    "snippet": "Applications are submitted online.",
+                }
+            ],
+        },
+    )
+
+    response = configured_client.post(
+        "/internal/rag/answer",
+        headers={"X-Internal-Service-Token": "test-internal-token"},
+        json={
+            "question": "How do I apply?",
+            "chunks": [
+                {
+                    "sourceTitle": "Hiring Guide",
+                    "pageNumber": 1,
+                    "text": "Applications are submitted online.",
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "answer": "Apply through the careers page.",
+        "citations": [
+            {
+                "sourceTitle": "Hiring Guide",
+                "pageNumber": 1,
+                "snippet": "Applications are submitted online.",
+            }
+        ],
+    }
+
+
 def test_job_analysis_endpoint_accepts_job_details(
     configured_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
