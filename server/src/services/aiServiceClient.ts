@@ -197,3 +197,63 @@ export const matchCandidateWithAI = async (data: {
 
   return await response.json() as CandidateMatchResponse;
 };
+export interface RagChunkInput {
+  sourceTitle: string;
+  pageNumber: number;
+  text: string;
+}
+
+export interface RagCitationOutput {
+  sourceTitle: string;
+  pageNumber: number;
+  snippet?: string;
+}
+
+export interface RagAnswerOutput {
+  answer: string;
+  citations: RagCitationOutput[];
+}
+
+export async function embedRagQuery(text: string): Promise<number[]> {
+  const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
+  const aiServiceToken = process.env.AI_SERVICE_TOKEN || '';
+
+  const response = await fetch(`${aiServiceUrl}/internal/rag/embed`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Internal-Service-Token': aiServiceToken,
+    },
+    body: JSON.stringify({ text }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`AI embed service failed with status ${response.status}`);
+  }
+
+  const data = (await response.json()) as { embedding: number[] };
+  return data.embedding;
+}
+
+export async function generateRagAnswer(
+  question: string,
+  chunks: RagChunkInput[]
+): Promise<RagAnswerOutput> {
+  const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
+  const aiServiceToken = process.env.AI_SERVICE_TOKEN || '';
+
+  const response = await fetch(`${aiServiceUrl}/internal/rag/answer`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Internal-Service-Token': aiServiceToken,
+    },
+    body: JSON.stringify({ question, chunks }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`AI answer service failed with status ${response.status}`);
+  }
+
+  return (await response.json()) as RagAnswerOutput;
+}

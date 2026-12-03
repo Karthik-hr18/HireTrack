@@ -15,6 +15,7 @@ import analyticsRoutes from './routes/analyticsRoutes';
 import employeeRoutes from './routes/employeeRoutes';
 import sitemapRoutes from './routes/sitemapRoutes';
 import { errorHandler } from './middleware/errorHandler';
+import assistantRoutes from './routes/assistantRoutes';
 
 // Load environment variables
 dotenv.config();
@@ -49,6 +50,8 @@ app.use(
     credentials: true
   })
 );
+
+app.use('/api/assistant', assistantRoutes);
 
 // Basic auth rate limiting per IP (~5 attempts / 15 min per spec 3.1)
 const authLimiter = rateLimit({
