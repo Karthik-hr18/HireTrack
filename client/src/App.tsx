@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { RecruiterLayout } from './components/layout/RecruiterLayout';
 import { CareersPage } from './pages/careers/CareersPage';
 import { JobDetailPage } from './pages/careers/JobDetailPage';
@@ -17,20 +17,32 @@ import { Dashboard } from './pages/dashboard/Dashboard';
 import { NotFoundPage } from './pages/error/NotFoundPage';
 
 import { GlobalErrorBoundary } from './components/ui/GlobalErrorBoundary';
+import { CandidateChatWidget } from './components/CandidateChatWidget';
+
+function CandidateFacingLayout() {
+  return (
+    <>
+      <Outlet />
+      <CandidateChatWidget />
+    </>
+  );
+}
 
 function App() {
   return (
     <GlobalErrorBoundary>
       <BrowserRouter>
         <Routes>
-          {/* Public Careers & Candidate Portal Routes */}
-          <Route path="/" element={<CareersPage />} />
-          <Route path="/jobs/:id" element={<JobDetailPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/candidate/applications" element={<ApplicationsTracker />} />
+          <Route element={<CandidateFacingLayout />}>
+            {/* Public Careers & Candidate Portal Routes */}
+            <Route path="/" element={<CareersPage />} />
+            <Route path="/jobs/:id" element={<JobDetailPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/candidate/applications" element={<ApplicationsTracker />} />
+          </Route>
 
           {/* Legacy Aliases & Redirects */}
           <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
