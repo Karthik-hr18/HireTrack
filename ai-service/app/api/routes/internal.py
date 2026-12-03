@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.ai.resume_parser import process_resume
-from app.core.config import get_settings
+from app.core.config import TEXT_MODEL
 from app.core.security import require_internal_service_token
 from app.services.rag_service import embed_text, generate_grounded_answer
 
@@ -44,11 +44,9 @@ async def parse_resume(
             file_bytes=file_bytes,
         )
 
-        settings = get_settings()
-
         return ResumeParseResponse(
             parsedProfile=parsed_profile.model_dump(),
-            modelVersion=settings.gemini_model,
+            modelVersion=TEXT_MODEL,
         )
 
     except ValueError as exc:
@@ -99,11 +97,9 @@ async def analyze_job_endpoint(
             max_experience=request.maxExperience
         )
 
-        settings = get_settings()
-
         return JobAnalysisResponse(
             analysis=analysis.model_dump(),
-            modelVersion=settings.gemini_model
+            modelVersion=TEXT_MODEL
         )
 
     except ValueError as exc:
@@ -141,11 +137,9 @@ async def match_candidate(
             job_title=request.jobTitle,
         )
 
-        settings = get_settings()
-
         return CandidateMatchResponse(
             assessment=result.model_dump(),
-            modelVersion=settings.gemini_model,
+            modelVersion=TEXT_MODEL,
             promptVersion="candidate-matching-v1",
         )
 

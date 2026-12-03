@@ -1,21 +1,36 @@
 # HireTrack AI Service
 
-Minimal FastAPI foundation for HireTrack's future AI features. The service
-currently provides a public health check, an authenticated internal ping route,
-validated settings, and a reusable Google Gemini client. It makes no Gemini API
-calls.
+FastAPI service for HireTrack resume parsing, job analysis, candidate matching,
+and grounded candidate-facing hiring-guide answers. Text generation and
+embeddings use Cloudflare Workers AI through its OpenAI-compatible API.
 
 ## Configuration
 
 Set these variables in `ai-service/.env`:
 
-- `GEMINI_API_KEY`
-- `GEMINI_MODEL`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
 - `INTERNAL_SERVICE_TOKEN`
 
-An `.env` file already exists in this checkout. Preserve its existing values and
-add any missing settings using `.env.example` as a reference. Never commit
-`.env` or place real credentials in `.env.example`.
+The service uses `@cf/meta/llama-3.1-8b-instruct` for text generation and
+`@cf/baai/bge-small-en-v1.5` for 384-dimensional embeddings. Keep Cloudflare
+credentials on the Python service only. Never commit `.env` or place real
+credentials in `.env.example`.
+
+The ingestion script writes BGE embeddings to the versioned MongoDB collection
+`knowledgechunks_bge_small_en_v1_5`; the previous `knowledgechunks` collection
+is re-embedded into the new collection and left untouched for rollback. New PDF
+documents are processed only when they are not already present in the legacy
+collection. Configure `MONGODB_URI` and `MONGODB_DB_NAME` when running the script.
+
+For deployment, set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as
+secrets/environment variables on the Python service. The token must have
+Workers AI Read and Edit permissions. Do not expose the API token to the
+frontend or Node backend.
+
+After setting credentials locally, run `python scripts/test_cloudflare.py` from
+`ai-service/` to smoke-test text generation and the 384-dimensional embedding
+response.
 
 ## Run locally (Windows)
 

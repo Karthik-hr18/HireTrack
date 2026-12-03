@@ -29,7 +29,7 @@ const knowledgeChunkSchema = new Schema<IKnowledgeChunk>(
   },
   {
     timestamps: true,
-    collection: 'knowledgechunks',
+    collection: 'knowledgechunks_bge_small_en_v1_5',
   }
 );
 

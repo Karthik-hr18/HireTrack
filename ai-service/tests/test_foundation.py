@@ -1,18 +1,30 @@
+import httpx
 import pytest
+
 from fastapi.testclient import TestClient
+from openai import OpenAI
 from pydantic import SecretStr, ValidationError
 
+from app.ai import llm_client
 from app.ai.job_analyzer import JobAnalysis
 from app.api.routes import internal
-from app.core.config import Settings, get_settings
+from app.core.config import (
+    EMBEDDING_DIMENSIONS,
+    EMBEDDING_MODEL,
+    TEXT_MODEL,
+    Settings,
+    get_settings,
+)
 from app.main import app
 
 
 @pytest.fixture
 def configured_client(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
-    monkeypatch.setenv("GEMINI_MODEL", "test-gemini-model")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test-account-id")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test-cloudflare-token")
     monkeypatch.setenv("INTERNAL_SERVICE_TOKEN", "test-internal-token")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
     get_settings.cache_clear()
 
     with TestClient(app) as client:
@@ -54,7 +66,7 @@ def test_rag_embedding_endpoint_returns_embedding(
     configured_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(internal, "embed_text", lambda text: [0.1, 0.2])
+    monkeypatch.setattr(internal, "embed_text", lambda text: [0.1] * 384)
 
     response = configured_client.post(
         "/internal/rag/embed",
@@ -63,7 +75,7 @@ def test_rag_embedding_endpoint_returns_embedding(
     )
 
     assert response.status_code == 200
-    assert response.json() == {"embedding": [0.1, 0.2]}
+    assert response.json() == {"embedding": [0.1] * 384}
 
 
 def test_rag_answer_endpoint_returns_grounded_answer(
@@ -145,14 +157,15 @@ def test_job_analysis_endpoint_accepts_job_details(
         "min_experience": 1,
         "max_experience": 5,
     }
+    assert response.json()["modelVersion"] == TEXT_MODEL
 
 
 def test_settings_require_nonblank_credentials() -> None:
     with pytest.raises(ValidationError) as error:
         Settings(
             _env_file=None,
-            gemini_api_key=SecretStr(" "),
-            gemini_model=" ",
+            cloudflare_account_id=" ",
+            cloudflare_api_token=SecretStr(" "),
             internal_service_token=SecretStr(" "),
         )
 
@@ -162,10 +175,77 @@ def test_settings_require_nonblank_credentials() -> None:
 def test_settings_validation_does_not_expose_secret_values() -> None:
     settings = Settings(
         _env_file=None,
-        gemini_api_key=SecretStr("test-gemini-key"),
-        gemini_model="test-model",
+        cloudflare_account_id="test-account-id",
+        cloudflare_api_token=SecretStr("test-cloudflare-token"),
         internal_service_token=SecretStr("test-internal-token"),
     )
 
-    assert "test-gemini-key" not in repr(settings)
+    assert settings.cloudflare_base_url == (
+        "https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/v1"
+    )
+    assert "test-cloudflare-token" not in repr(settings)
     assert "test-internal-token" not in repr(settings)
+
+
+def test_workers_ai_models_and_embedding_dimension_are_fixed() -> None:
+    assert TEXT_MODEL == "@cf/meta/llama-3.1-8b-instruct"
+    assert EMBEDDING_MODEL == "@cf/baai/bge-small-en-v1.5"
+    assert EMBEDDING_DIMENSIONS == 384
+
+
+def test_openai_sdk_uses_cloudflare_bearer_auth_and_account_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test-account-id")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test-cloudflare-token")
+    monkeypatch.setenv("INTERNAL_SERVICE_TOKEN", "test-internal-token")
+    get_settings.cache_clear()
+    llm_client.get_cloudflare_client.cache_clear()
+    captured: dict[str, str] = {}
+
+    def handle_request(request: httpx.Request) -> httpx.Response:
+        captured["authorization"] = request.headers["authorization"]
+        captured["url"] = str(request.url)
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "id": "test-response",
+                "object": "chat.completion",
+                "created": 1,
+                "model": TEXT_MODEL,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "ok"},
+                        "finish_reason": "stop",
+                    }
+                ],
+            },
+        )
+
+    http_client = httpx.Client(transport=httpx.MockTransport(handle_request))
+    sdk_openai = OpenAI
+    monkeypatch.setattr(
+        llm_client,
+        "OpenAI",
+        lambda **kwargs: sdk_openai(http_client=http_client, **kwargs),
+    )
+
+    try:
+        client = llm_client.get_cloudflare_client()
+        response = client.chat.completions.create(
+            model=TEXT_MODEL,
+            messages=[{"role": "user", "content": "test"}],
+        )
+        assert response.choices[0].message.content == "ok"
+        assert captured["authorization"] == "Bearer test-cloudflare-token"
+        assert captured["url"] == (
+            "https://api.cloudflare.com/client/v4/accounts/"
+            "test-account-id/ai/v1/chat/completions"
+        )
+        client.close()
+    finally:
+        llm_client.get_cloudflare_client.cache_clear()
+        get_settings.cache_clear()
+        http_client.close()

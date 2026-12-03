@@ -1,19 +1,22 @@
 
-"""Reusable Gemini text generation service."""
+"""Reusable Cloudflare Workers AI text generation service."""
 
+import asyncio
 import logging
 
-from google.genai import types
-
-from app.ai.llm_client import get_gemini_client
-from app.core.config import get_settings
+from app.ai.llm_client import (
+    CloudflareRequestError,
+    get_cloudflare_client,
+    run_with_retries,
+)
+from app.core.config import TEXT_MODEL
 
 
 logger = logging.getLogger(__name__)
 
 
-class GeminiGenerationError(Exception):
-    """Raised when Gemini fails to generate a usable response."""
+class AIProviderError(Exception):
+    """Raised when the configured AI provider fails to generate a response."""
 
 
 async def generate_text(
@@ -22,10 +25,10 @@ async def generate_text(
     max_output_tokens: int = 2048,
 ) -> str:
     """
-    Generate text using the configured Gemini model.
+    Generate text using the configured Cloudflare Workers AI model.
 
     Args:
-        prompt: Instructions or input text sent to Gemini.
+        prompt: Instructions or input text sent to the model.
         temperature: Controls response randomness.
         max_output_tokens: Maximum number of generated tokens.
 
@@ -34,40 +37,51 @@ async def generate_text(
 
     Raises:
         ValueError: If the prompt is empty.
-        GeminiGenerationError: If Gemini generation fails.
+        AIProviderError: If the provider fails to generate a response.
     """
 
     if not prompt or not prompt.strip():
         raise ValueError("Prompt cannot be empty.")
 
-    settings = get_settings()
-    client = get_gemini_client()
+    client = get_cloudflare_client()
 
     try:
-        response = await client.aio.models.generate_content(
-            model=settings.gemini_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
+        response = await asyncio.to_thread(
+            run_with_retries,
+            lambda: client.chat.completions.create(
+                model=TEXT_MODEL,
+                messages=[{"role": "user", "content": prompt}],
                 temperature=temperature,
-                max_output_tokens=max_output_tokens,
+                max_tokens=max_output_tokens,
             ),
         )
 
-        generated_text = response.text
+        generated_text = (
+            response.choices[0].message.content
+            if response.choices
+            else None
+        )
 
-        if not generated_text or not generated_text.strip():
-            raise GeminiGenerationError(
-                "Gemini returned an empty response."
+        if not isinstance(generated_text, str) or not generated_text.strip():
+            raise AIProviderError(
+                "Cloudflare Workers AI returned an invalid or empty text response."
             )
 
         return generated_text.strip()
 
-    except GeminiGenerationError:
+    except AIProviderError:
         raise
 
-    except Exception as exc:
-        logger.exception("Gemini text generation failed.")
+    except CloudflareRequestError as exc:
+        logger.error("Cloudflare Workers AI text generation failed: %s", exc)
+        raise AIProviderError(str(exc)) from None
 
-        raise GeminiGenerationError(
-            "Unable to generate a response from Gemini."
-        ) from exc
+    except Exception as exc:
+        logger.error(
+            "Cloudflare Workers AI text generation failed (%s).",
+            type(exc).__name__,
+        )
+
+        raise AIProviderError(
+            "Unable to generate a response from Cloudflare Workers AI."
+        ) from None

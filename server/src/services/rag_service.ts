@@ -4,11 +4,15 @@ import { embedRagQuery, generateRagAnswer } from './aiServiceClient';
 
 const TOP_K = 4;
 const MIN_SIMILARITY_THRESHOLD = 0.55;
+const EMBEDDING_DIMENSIONS = 384;
 const FALLBACK_MESSAGE =
   "I don't have that specific information in our hiring guides. Please reach out to our recruiting team for details.";
 
 function cosineSimilarity(vecA: number[], vecB: number[]): number {
-  if (vecA.length === 0 || vecA.length !== vecB.length) {
+  if (
+    vecA.length !== EMBEDDING_DIMENSIONS ||
+    vecB.length !== EMBEDDING_DIMENSIONS
+  ) {
     return 0;
   }
 
@@ -33,6 +37,9 @@ export async function askCandidateAssistant(
 ): Promise<AssistantChatResponse> {
   // 1. Convert user question into a query vector
   const queryVector = await embedRagQuery(question);
+  if (queryVector.length !== EMBEDDING_DIMENSIONS) {
+    throw new Error('Candidate assistant query embedding must contain 384 dimensions.');
+  }
 
   // 2. Hard-filter to candidate-scoped chunks only
   const candidateChunks = await KnowledgeChunk.find({ audience: 'candidate' })

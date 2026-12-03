@@ -101,7 +101,7 @@ def extract_resume_text(filename: str, file_bytes: bytes) -> str:
 
 
 async def parse_resume_text(resume_text: str) -> ParsedResumeProfile:
-    """Use Gemini to convert extracted resume text into structured data."""
+    """Convert extracted resume text into a validated structured profile."""
 
     prompt = f"""
 You are a resume information extraction system.
@@ -158,8 +158,8 @@ RESUME CONTENT:
         return ParsedResumeProfile.model_validate(parsed_json)
 
     except (json.JSONDecodeError, ValueError) as exc:
-        logger.exception("Gemini returned invalid resume JSON.")
-        raise ValueError("Unable to parse Gemini resume response.") from exc
+        logger.exception("AI provider returned invalid resume JSON.")
+        raise ValueError("Unable to parse AI resume response.") from exc
 
 
 async def process_resume(

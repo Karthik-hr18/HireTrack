@@ -7,15 +7,17 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+TEXT_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+EMBEDDING_MODEL = "@cf/baai/bge-small-en-v1.5"
+EMBEDDING_DIMENSIONS = 384
 
 
 class Settings(BaseSettings):
     """Runtime settings loaded from environment variables and ai-service/.env."""
 
-    gemini_api_key: SecretStr
-    gemini_model: str
+    cloudflare_account_id: str
+    cloudflare_api_token: SecretStr
     internal_service_token: SecretStr
-    gemini_embedding_model: str = "gemini-embedding-001"
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
@@ -23,15 +25,22 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    @field_validator("gemini_model")
-    @classmethod
-    def validate_gemini_model(cls, value: str) -> str:
-        model = value.strip()
-        if not model:
-            raise ValueError("GEMINI_MODEL must not be blank")
-        return model
+    @property
+    def cloudflare_base_url(self) -> str:
+        return (
+            "https://api.cloudflare.com/client/v4/accounts/"
+            f"{self.cloudflare_account_id}/ai/v1"
+        )
 
-    @field_validator("gemini_api_key", "internal_service_token")
+    @field_validator("cloudflare_account_id")
+    @classmethod
+    def validate_account_id(cls, value: str) -> str:
+        account_id = value.strip()
+        if not account_id:
+            raise ValueError("CLOUDFLARE_ACCOUNT_ID must not be blank")
+        return account_id
+
+    @field_validator("cloudflare_api_token", "internal_service_token")
     @classmethod
     def validate_secret(cls, value: SecretStr) -> SecretStr:
         if not value.get_secret_value().strip():

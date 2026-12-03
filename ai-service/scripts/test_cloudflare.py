@@ -1,9 +1,10 @@
 
-"""Manually test Gemini text generation."""
+"""Manually test Cloudflare Workers AI text generation."""
 
 import asyncio
 
 from app.ai.llm_service import generate_text
+from app.services.rag_service import embed_text
 
 
 async def main():
@@ -17,7 +18,7 @@ async def main():
     Keep the explanation simple and technically accurate.
     """
 
-    print("Sending prompt to Gemini...\n")
+    print("Sending prompt to Cloudflare Workers AI...\n")
 
     try:
         response = await generate_text(
@@ -26,11 +27,14 @@ async def main():
             max_output_tokens=500,
         )
 
-        print("Gemini response:\n")
+        print("Cloudflare Workers AI response:\n")
         print(response)
+        vector = embed_text("HireTrack hiring guide embedding smoke test.")
+        print(f"Embedding model returned {len(vector)} dimensions.")
 
     except Exception as exc:
-        print(f"Gemini test failed: {exc}")
+        print(f"Cloudflare Workers AI smoke test failed ({type(exc).__name__}).")
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

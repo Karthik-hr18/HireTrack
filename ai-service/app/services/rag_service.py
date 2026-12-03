@@ -1,9 +1,10 @@
+import math
 from typing import Any
 
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
-from app.core.config import get_settings
+from app.ai.llm_client import get_cloudflare_client, run_with_retries
+from app.core.config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, TEXT_MODEL
 
 SYSTEM_PROMPT = """
 You are HireTrack's Candidate Hiring Assistant. Help candidates understand the company, open roles, and the hiring process.
@@ -18,22 +19,36 @@ You are HireTrack's Candidate Hiring Assistant. Help candidates understand the c
 """.strip()
 
 
-def _get_client() -> genai.Client:
-    settings = get_settings()
-    return genai.Client(api_key=settings.gemini_api_key.get_secret_value())
+def _get_client() -> OpenAI:
+    return get_cloudflare_client()
+
+
+def _validate_embedding(values: list[float]) -> list[float]:
+    if (
+        not isinstance(values, (list, tuple))
+        or len(values) != EMBEDDING_DIMENSIONS
+    ):
+        raise ValueError(
+            f"Cloudflare embedding must contain {EMBEDDING_DIMENSIONS} dimensions."
+        )
+    vector = [float(value) for value in values]
+    if not all(math.isfinite(value) for value in vector):
+        raise ValueError("Cloudflare embedding contains invalid numeric values.")
+    return vector
 
 
 def embed_text(text: str) -> list[float]:
-    """Generate a dense embedding vector for a query or document chunk."""
-    settings = get_settings()
+    """Generate a 384-dimensional BGE embedding for a query or document chunk."""
     client = _get_client()
-    response = client.models.embed_content(
-        model=settings.gemini_embedding_model,
-        contents=[text],
+    response = run_with_retries(
+        lambda: client.embeddings.create(
+            model=EMBEDDING_MODEL,
+            input=text,
+        )
     )
-    if not response.embeddings or not response.embeddings[0].values:
-        raise ValueError("Empty embedding returned by Gemini API.")
-    return list(response.embeddings[0].values)
+    if not response.data or not response.data[0].embedding:
+        raise ValueError("Cloudflare returned an empty embedding.")
+    return _validate_embedding(response.data[0].embedding)
 
 
 def generate_grounded_answer(question: str, chunks: list[dict[str, Any]]) -> dict[str, Any]:
@@ -73,19 +88,24 @@ def generate_grounded_answer(question: str, chunks: list[dict[str, Any]]) -> dic
         f"<user_question>\n{question.strip()}\n</user_question>"
     )
 
-    settings = get_settings()
     client = _get_client()
-    response = client.models.generate_content(
-        model=settings.gemini_model,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
+    response = run_with_retries(
+        lambda: client.chat.completions.create(
+            model=TEXT_MODEL,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
             temperature=0.2,
-            max_output_tokens=512,
-        ),
+            max_tokens=512,
+        )
     )
 
-    answer_text = (response.text or "").strip()
+    answer_text = ""
+    if response.choices:
+        content = response.choices[0].message.content
+        if isinstance(content, str):
+            answer_text = content.strip()
     if not answer_text:
         answer_text = "I don't have that specific information in our hiring guides. Please reach out to our recruiting team for details."
 
@@ -100,17 +120,16 @@ def generate_grounded_answer(question: str, chunks: list[dict[str, Any]]) -> dic
 
 
 def embed_texts_batch(texts: list[str]) -> list[list[float]]:
-    """Generate embedding vectors for multiple chunks in a single API call."""
+    """Generate 384-dimensional BGE embeddings for multiple document chunks."""
     if not texts:
         return []
-    settings = get_settings()
     client = _get_client()
-    response = client.models.embed_content(
-        model=settings.gemini_embedding_model,
-        contents=texts,
+    response = run_with_retries(
+        lambda: client.embeddings.create(
+            model=EMBEDDING_MODEL,
+            input=texts,
+        )
     )
-    if not response.embeddings or len(response.embeddings) != len(texts):
+    if not response.data or len(response.data) != len(texts):
         raise ValueError("Mismatch between input chunks and returned embeddings.")
-    if any(not item.values for item in response.embeddings):
-        raise ValueError("Empty embedding returned by Gemini API.")
-    return [list(item.values) for item in response.embeddings]
+    return [_validate_embedding(item.embedding) for item in response.data]

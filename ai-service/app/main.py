@@ -5,7 +5,7 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 
-from app.ai.llm_client import get_gemini_client
+from app.ai.llm_client import get_cloudflare_client
 from app.api.routes import health, internal
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -16,7 +16,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Validate configuration and initialize the reusable SDK client on startup."""
     configure_logging()
     get_settings()
-    get_gemini_client()
+    get_cloudflare_client()
     yield
 
 

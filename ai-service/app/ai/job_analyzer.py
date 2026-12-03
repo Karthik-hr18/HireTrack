@@ -108,5 +108,5 @@ Experience range:
         return analysis
 
     except (json.JSONDecodeError, ValueError) as exc:
-        logger.exception("Invalid job analysis response from Gemini.")
+        logger.exception("Invalid job analysis response from AI provider.")
         raise ValueError("AI returned an invalid job analysis.") from exc
