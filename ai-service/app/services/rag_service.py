@@ -97,3 +97,20 @@ def generate_grounded_answer(question: str, chunks: list[dict[str, Any]]) -> dic
         "answer": answer_text,
         "citations": citations,
     }
+
+
+def embed_texts_batch(texts: list[str]) -> list[list[float]]:
+    """Generate embedding vectors for multiple chunks in a single API call."""
+    if not texts:
+        return []
+    settings = get_settings()
+    client = _get_client()
+    response = client.models.embed_content(
+        model=settings.gemini_embedding_model,
+        contents=texts,
+    )
+    if not response.embeddings or len(response.embeddings) != len(texts):
+        raise ValueError("Mismatch between input chunks and returned embeddings.")
+    if any(not item.values for item in response.embeddings):
+        raise ValueError("Empty embedding returned by Gemini API.")
+    return [list(item.values) for item in response.embeddings]
