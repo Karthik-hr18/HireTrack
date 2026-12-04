@@ -11,6 +11,7 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 load_dotenv(AI_SERVICE_ROOT / ".env")
+load_dotenv(AI_SERVICE_ROOT.parent / "server" / ".env")
 
 from app.services.rag_service import embed_texts_batch  # noqa: E402
 
@@ -51,6 +52,16 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
 def format_title(filename: str) -> str:
     stem = Path(filename).stem
     return stem.replace("_", " ").replace("-", " ").strip()
+
+
+def resolve_mongo_config() -> tuple[str, str]:
+    mongo_uri = os.getenv("MONGODB_URI") or os.getenv("MONGO_URI")
+    if not mongo_uri:
+        raise RuntimeError(
+            "Set MONGODB_URI or MONGO_URI before running document ingestion."
+        )
+    db_name = os.getenv("MONGODB_DB_NAME") or "hiretrack"
+    return mongo_uri, db_name
 
 
 def reembed_existing_chunks(
@@ -239,6 +250,5 @@ def ingest_pdfs(mongo_uri: str, db_name: str, audience: str = "candidate") -> No
 
 
 if __name__ == "__main__":
-    mongo_uri = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
-    db_name = os.getenv("MONGODB_DB_NAME", "hiretrack")
+    mongo_uri, db_name = resolve_mongo_config()
     ingest_pdfs(mongo_uri=mongo_uri, db_name=db_name, audience="candidate")

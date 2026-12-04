@@ -7,7 +7,7 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-TEXT_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+TEXT_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
 EMBEDDING_MODEL = "@cf/baai/bge-small-en-v1.5"
 EMBEDDING_DIMENSIONS = 384
 

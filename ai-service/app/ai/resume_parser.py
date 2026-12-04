@@ -1,21 +1,31 @@
 """Resume text extraction and structured AI parsing."""
 
-import json
 import logging
 from io import BytesIO
 from pathlib import Path
+from typing import Annotated, Any
 
 from docx import Document
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 from pypdf import PdfReader
 
 from app.ai.llm_service import generate_text
+from app.ai.structured_output import extract_json_object
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_TEXT_LENGTH = 30000
+
+
+def _description_text(value: Any) -> Any:
+    if isinstance(value, list) and all(isinstance(part, str) for part in value):
+        return "\n".join(part for part in value if part.strip())
+    return value
+
+
+ResumeDescription = Annotated[str | None, BeforeValidator(_description_text)]
 
 
 class ResumeSkill(BaseModel):
@@ -31,7 +41,7 @@ class ResumeEducation(BaseModel):
     fieldOfStudy: str | None = None
     startDate: str | None = None
     endDate: str | None = None
-    description: str | None = None
+    description: ResumeDescription = None
 
 
 class ResumeExperience(BaseModel):
@@ -40,13 +50,13 @@ class ResumeExperience(BaseModel):
     location: str | None = None
     startDate: str | None = None
     endDate: str | None = None
-    description: str | None = None
+    description: ResumeDescription = None
     achievements: list[str] = Field(default_factory=list)
 
 
 class ResumeProject(BaseModel):
     name: str
-    description: str | None = None
+    description: ResumeDescription = None
     technologies: list[str] = Field(default_factory=list)
     url: str | None = None
 
@@ -147,17 +157,10 @@ RESUME CONTENT:
     )
 
     try:
-        cleaned_response = response.strip()
-
-        if cleaned_response.startswith("```"):
-            cleaned_response = cleaned_response.split("\n", 1)[1]
-            cleaned_response = cleaned_response.rsplit("```", 1)[0]
-
-        parsed_json = json.loads(cleaned_response)
-
+        parsed_json = extract_json_object(response)
         return ParsedResumeProfile.model_validate(parsed_json)
 
-    except (json.JSONDecodeError, ValueError) as exc:
+    except ValueError as exc:
         logger.exception("AI provider returned invalid resume JSON.")
         raise ValueError("Unable to parse AI resume response.") from exc
 

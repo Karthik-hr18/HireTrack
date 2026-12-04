@@ -1,7 +1,28 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from scripts import ingest_docs
+
+
+def test_resolve_mongo_config_uses_backend_mongo_uri(monkeypatch) -> None:
+    monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.setenv("MONGO_URI", "mongodb://backend.example.test")
+    monkeypatch.delenv("MONGODB_DB_NAME", raising=False)
+
+    assert ingest_docs.resolve_mongo_config() == (
+        "mongodb://backend.example.test",
+        "hiretrack",
+    )
+
+
+def test_resolve_mongo_config_rejects_missing_uri(monkeypatch) -> None:
+    monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.delenv("MONGO_URI", raising=False)
+
+    with pytest.raises(RuntimeError, match="Set MONGODB_URI or MONGO_URI"):
+        ingest_docs.resolve_mongo_config()
 
 
 def test_ingestion_uses_versioned_collection_without_removing_old_collection(

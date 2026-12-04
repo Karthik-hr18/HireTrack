@@ -2,6 +2,11 @@
 """Manually test Cloudflare Workers AI text generation."""
 
 import asyncio
+import sys
+from pathlib import Path
+
+AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.ai.llm_service import generate_text
 from app.services.rag_service import embed_text

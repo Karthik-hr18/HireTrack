@@ -1,11 +1,11 @@
 
 import json
 import logging
-import re
 
 from pydantic import BaseModel, Field
 
 from app.ai.llm_service import generate_text
+from app.ai.structured_output import extract_json_object
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -75,14 +75,7 @@ Return ONLY valid JSON in this exact structure:
             max_output_tokens=2048,
         )
 
-        cleaned = re.sub(
-            r"^```(?:json)?\s*|\s*```$",
-            "",
-            response.strip(),
-            flags=re.IGNORECASE,
-        )
-
-        result = CandidateMatchResult.model_validate_json(cleaned)
+        result = CandidateMatchResult.model_validate(extract_json_object(response))
 
         return result
 

@@ -188,7 +188,7 @@ def test_settings_validation_does_not_expose_secret_values() -> None:
 
 
 def test_workers_ai_models_and_embedding_dimension_are_fixed() -> None:
-    assert TEXT_MODEL == "@cf/meta/llama-3.1-8b-instruct"
+    assert TEXT_MODEL == "@cf/meta/llama-4-scout-17b-16e-instruct"
     assert EMBEDDING_MODEL == "@cf/baai/bge-small-en-v1.5"
     assert EMBEDDING_DIMENSIONS == 384
 

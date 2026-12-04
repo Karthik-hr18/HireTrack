@@ -31,7 +31,7 @@ const processJobAnalysis = async (job: InstanceType<typeof Job>) => {
       status: 'COMPLETED',
       requirements: result.analysis,
       modelVersion: result.modelVersion,
-      promptVersion: 'job-analysis-v1',
+      promptVersion: 'job-analysis-v2',
       analyzedAt: new Date()
     };
 
@@ -45,7 +45,7 @@ const processJobAnalysis = async (job: InstanceType<typeof Job>) => {
         qualifications: [],
         experienceRequirements: []
       },
-      promptVersion: 'job-analysis-v1'
+      promptVersion: 'job-analysis-v2'
     };
   }
 
