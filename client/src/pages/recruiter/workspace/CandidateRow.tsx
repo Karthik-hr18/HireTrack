@@ -1,6 +1,7 @@
 // Lever-style CandidateRow Component (Production Quality UI Polish)
 import React from 'react';
 import { Calendar, FileText, Send, CheckCircle2 } from 'lucide-react';
+import type { ApplicationAiMatching } from '@hiretrack/shared';
 import { AvatarInitials } from '../../../components/ui/AvatarInitials';
 
 export interface Application {
@@ -10,6 +11,7 @@ export interface Application {
   stage: string;
   source: string;
   experience: number;
+  aiMatching?: ApplicationAiMatching;
   updatedAt: string;
   createdAt: string;
 }
@@ -92,6 +94,23 @@ export const CandidateRow: React.FC<CandidateRowProps> = ({
   const email    = application.candidate?.email || 'Candidate';
   const jobTitle = application.job?.title       || 'General Role';
   const location = application.job?.location    || 'San Francisco';
+  const score = application.aiMatching?.score;
+  const scoreIsValid =
+    application.aiMatching?.status === 'COMPLETED' &&
+    typeof score === 'number' &&
+    Number.isFinite(score) &&
+    score >= 0 &&
+    score <= 100;
+  const matchStatus = application.aiMatching?.status ?? 'PENDING';
+  const scoreLabel = scoreIsValid
+    ? `AI match ${Math.round(score)}/100`
+    : matchStatus === 'PROCESSING'
+      ? 'AI processing'
+      : matchStatus === 'FAILED'
+        ? 'AI unavailable'
+        : matchStatus === 'COMPLETED'
+          ? 'Score unavailable'
+          : 'AI pending';
 
   const getActionContent = (stage: string) => {
     switch (stage) {
@@ -148,7 +167,14 @@ export const CandidateRow: React.FC<CandidateRowProps> = ({
         <span>Full-Time · {location}</span>
       </div>
 
-      <div className="lever-candidate-row__action" style={{ flexShrink: 0 }}>
+      <div className="lever-candidate-row__action" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        <span
+          className={`candidate-match-score candidate-match-score--${scoreIsValid ? 'completed' : matchStatus.toLowerCase()}`}
+          title={scoreIsValid ? 'Evidence match score; not a hiring probability.' : scoreLabel}
+          aria-label={scoreIsValid ? `${scoreLabel}. Evidence match score, not a hiring probability.` : scoreLabel}
+        >
+          {scoreLabel}
+        </span>
         <button
           type="button"
           className="lever-action-btn"
