@@ -189,6 +189,71 @@ export const SubmitScorecardSchema = z.object({
 });
 export type SubmitScorecardInput = z.infer<typeof SubmitScorecardSchema>;
 
+// AI-generated interview guide
+export const interviewQuestionItemSchema = z.object({
+  id: z.string(),
+  competency: z.enum([
+    'Technical & Problem Solving',
+    'Communication & Articulation',
+    'Culture Alignment & Collaboration',
+    'Role-Specific Depth',
+  ]),
+  question: z.string(),
+  targetReason: z.string(),
+  rubricCues: z.object({
+    weak_1: z.string(),
+    meetsBar_3: z.string(),
+    exceptional_5: z.string(),
+  }),
+});
+
+export const interviewGuideSchema = z.object({
+  questions: z.array(interviewQuestionItemSchema).min(4).max(8),
+  focusAreas: z.array(z.string()),
+  generatedAt: z.string(),
+});
+
+export type InterviewQuestionItem = z.infer<typeof interviewQuestionItemSchema>;
+export type InterviewGuide = z.infer<typeof interviewGuideSchema>;
+
+// Structured interviewer evaluation
+export const scorecardRecommendationSchema = z.enum([
+  'strong_hire',
+  'hire',
+  'no_hire',
+  'strong_no_hire',
+]);
+
+export const criterionRatingSchema = z.object({
+  criterion: z.string().min(1),
+  score: z.number().int().min(1).max(5),
+  evidenceNote: z.string().max(400).optional().default(''),
+});
+
+export const createScorecardSchema = z.object({
+  stageName: z.string().min(1).default('Technical Interview'),
+  overallRecommendation: scorecardRecommendationSchema,
+  criteriaRatings: z.array(criterionRatingSchema).min(1),
+  overallNotes: z.string().trim().min(10, 'Please provide detailed interviewer observations.'),
+  concernsOrGaps: z.string().max(600).optional().default(''),
+});
+
+export type ScorecardRecommendation = z.infer<typeof scorecardRecommendationSchema>;
+export type CriterionRating = z.infer<typeof criterionRatingSchema>;
+export type CreateScorecardInput = z.infer<typeof createScorecardSchema>;
+
+// AI-generated interview summary draft
+export const aiInterviewSummarySchema = z.object({
+  executiveSummary: z.string(),
+  keyStrengths: z.array(z.string()),
+  risksAndGaps: z.array(z.string()),
+  recommendedDecision: scorecardRecommendationSchema,
+  decisionRationale: z.string(),
+  generatedAt: z.string(),
+});
+
+export type AiInterviewSummary = z.infer<typeof aiInterviewSummarySchema>;
+
 export const assistantCitationSchema = z.object({
   sourceTitle: z.string().min(1),
   pageNumber: z.number().int().positive(),

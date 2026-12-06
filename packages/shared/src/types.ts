@@ -1,4 +1,13 @@
-import { UserRoleType, PipelineStageType, ApplicationSourceType, RejectionReasonType } from './validation';
+import {
+  AiInterviewSummary,
+  CriterionRating,
+  InterviewGuide,
+  ScorecardRecommendation,
+  UserRoleType,
+  PipelineStageType,
+  ApplicationSourceType,
+  RejectionReasonType
+} from './validation';
 
 export interface UserSummary {
   _id?: string;
@@ -63,6 +72,8 @@ export interface ApplicationEntity {
   resumeUrl: string;
   resumeId?: string;
   aiMatching?: ApplicationAiMatching;
+  interviewGuide?: InterviewGuide | null;
+  aiInterviewSummary?: AiInterviewSummary | null;
   linkedinUrl: string;
   githubUrl?: string;
   portfolioUrl?: string;
@@ -76,7 +87,7 @@ export interface ApplicationEntity {
   referralNotes?: string;
   employment?: EmploymentInfo;
   interviews?: InterviewEntity[];
-  scorecards?: ScorecardEntity[];
+  scorecards?: Array<ScorecardEntity | ApplicationScorecardEntity>;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -110,6 +121,17 @@ export interface ApplicationAiMatching {
   modelVersion?: string;
   promptVersion?: string;
   assessedAt?: Date | string;
+}
+
+export interface ApplicationScorecardEntity {
+  _id?: string;
+  reviewerId: UserSummary | string;
+  stageName: string;
+  overallRecommendation: ScorecardRecommendation;
+  criteriaRatings: CriterionRating[];
+  overallNotes: string;
+  concernsOrGaps: string;
+  submittedAt: Date | string;
 }
 
 export interface ResumeSkill {

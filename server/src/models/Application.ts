@@ -1,6 +1,9 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import {
+  AiInterviewSummary,
   AiProcessingStatus,
+  ApplicationScorecardEntity,
+  InterviewGuide,
   ApplicationSourceType,
   PipelineStageType,
   RejectionReasonType
@@ -35,6 +38,23 @@ export interface IApplicationAiMatching {
   assessedAt?: Date;
 }
 
+export interface IApplicationInterviewGuide extends Omit<InterviewGuide, 'generatedAt'> {
+  generatedAt: Date;
+}
+
+export interface IApplicationScorecard extends Omit<
+  ApplicationScorecardEntity,
+  '_id' | 'reviewerId' | 'submittedAt'
+> {
+  _id: mongoose.Types.ObjectId;
+  reviewerId: mongoose.Types.ObjectId;
+  submittedAt: Date;
+}
+
+export interface IApplicationAiInterviewSummary extends Omit<AiInterviewSummary, 'generatedAt'> {
+  generatedAt: Date;
+}
+
 export interface IApplication extends Document {
   candidate: mongoose.Types.ObjectId;
   job: mongoose.Types.ObjectId;
@@ -48,6 +68,9 @@ export interface IApplication extends Document {
   resumeId?: mongoose.Types.ObjectId;
   resumeSnapshotAt: Date;
   aiMatching?: IApplicationAiMatching;
+  interviewGuide: IApplicationInterviewGuide | null;
+  scorecards: IApplicationScorecard[];
+  aiInterviewSummary: IApplicationAiInterviewSummary | null;
   phone: string;
   country: string;
   address: string;
@@ -115,6 +138,104 @@ const ApplicationAiMatchingSchema = new Schema<IApplicationAiMatching>(
   { _id: false }
 );
 
+const InterviewQuestionSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    competency: {
+      type: String,
+      required: true,
+      enum: [
+        'Technical & Problem Solving',
+        'Communication & Articulation',
+        'Culture Alignment & Collaboration',
+        'Role-Specific Depth'
+      ]
+    },
+    question: { type: String, required: true },
+    targetReason: { type: String, required: true },
+    rubricCues: {
+      weak_1: { type: String, required: true },
+      meetsBar_3: { type: String, required: true },
+      exceptional_5: { type: String, required: true }
+    }
+  },
+  { _id: false }
+);
+
+const InterviewGuideSchema = new Schema<IApplicationInterviewGuide>(
+  {
+    questions: {
+      type: [InterviewQuestionSchema],
+      default: [],
+      validate: {
+        validator: (questions: unknown[]) => questions.length >= 4 && questions.length <= 8,
+        message: 'Interview guide must contain between 4 and 8 questions.'
+      }
+    },
+    focusAreas: { type: [String], default: [] },
+    generatedAt: { type: Date, required: true, default: Date.now }
+  },
+  { _id: false }
+);
+
+const CriterionRatingSchema = new Schema(
+  {
+    criterion: { type: String, required: true, minlength: 1 },
+    score: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 5,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Criterion score must be an integer.'
+      }
+    },
+    evidenceNote: { type: String, default: '', maxlength: 400 }
+  },
+  { _id: false }
+);
+
+const ApplicationScorecardSchema = new Schema<IApplicationScorecard>(
+  {
+    reviewerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    stageName: { type: String, required: true, default: 'Technical Interview', minlength: 1 },
+    overallRecommendation: {
+      type: String,
+      enum: ['strong_hire', 'hire', 'no_hire', 'strong_no_hire'],
+      required: true
+    },
+    criteriaRatings: {
+      type: [CriterionRatingSchema],
+      required: true,
+      validate: {
+        validator: (ratings: unknown[]) => ratings.length >= 1,
+        message: 'At least one criterion rating is required.'
+      }
+    },
+    overallNotes: { type: String, required: true, minlength: 10, trim: true },
+    concernsOrGaps: { type: String, default: '', maxlength: 600 },
+    submittedAt: { type: Date, default: Date.now }
+  },
+  { _id: true }
+);
+
+const AiInterviewSummarySchema = new Schema<IApplicationAiInterviewSummary>(
+  {
+    executiveSummary: { type: String, required: true },
+    keyStrengths: { type: [String], default: [] },
+    risksAndGaps: { type: [String], default: [] },
+    recommendedDecision: {
+      type: String,
+      enum: ['strong_hire', 'hire', 'no_hire', 'strong_no_hire'],
+      required: true
+    },
+    decisionRationale: { type: String, required: true },
+    generatedAt: { type: Date, required: true, default: Date.now }
+  },
+  { _id: false }
+);
+
 const ApplicationSchema: Schema = new Schema(
   {
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -155,6 +276,9 @@ const ApplicationSchema: Schema = new Schema(
       type: ApplicationAiMatchingSchema,
       default: () => ({ status: 'PENDING' })
     },
+    interviewGuide: { type: InterviewGuideSchema, default: null },
+    scorecards: { type: [ApplicationScorecardSchema], default: [] },
+    aiInterviewSummary: { type: AiInterviewSummarySchema, default: null },
     phone: { type: String, required: true },
     country: { type: String, required: true },
     address: { type: String, required: true },
