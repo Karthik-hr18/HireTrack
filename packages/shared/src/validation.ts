@@ -230,16 +230,24 @@ export const criterionRatingSchema = z.object({
   evidenceNote: z.string().max(400).optional().default(''),
 });
 
+export const questionResponseRatingSchema = z.object({
+  questionId: z.string().min(1),
+  score: z.number().int().min(1).max(5),
+  answerNote: z.string().max(400).optional().default(''),
+});
+
 export const createScorecardSchema = z.object({
   stageName: z.string().min(1).default('Technical Interview'),
   overallRecommendation: scorecardRecommendationSchema,
   criteriaRatings: z.array(criterionRatingSchema).min(1),
+  questionResponses: z.array(questionResponseRatingSchema).optional().default([]),
   overallNotes: z.string().trim().min(10, 'Please provide detailed interviewer observations.'),
   concernsOrGaps: z.string().max(600).optional().default(''),
 });
 
 export type ScorecardRecommendation = z.infer<typeof scorecardRecommendationSchema>;
 export type CriterionRating = z.infer<typeof criterionRatingSchema>;
+export type QuestionResponseRating = z.infer<typeof questionResponseRatingSchema>;
 export type CreateScorecardInput = z.infer<typeof createScorecardSchema>;
 
 // AI-generated interview summary draft

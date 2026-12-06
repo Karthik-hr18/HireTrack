@@ -6,7 +6,8 @@ import {
   InterviewGuide,
   ApplicationSourceType,
   PipelineStageType,
-  RejectionReasonType
+  RejectionReasonType,
+  QuestionResponseRating
 } from '@hiretrack/shared';
 
 export interface IApplicationNote {
@@ -49,6 +50,7 @@ export interface IApplicationScorecard extends Omit<
   _id: mongoose.Types.ObjectId;
   reviewerId: mongoose.Types.ObjectId;
   submittedAt: Date;
+  questionResponses: QuestionResponseRating[];
 }
 
 export interface IApplicationAiInterviewSummary extends Omit<AiInterviewSummary, 'generatedAt'> {
@@ -196,6 +198,24 @@ const CriterionRatingSchema = new Schema(
   { _id: false }
 );
 
+const QuestionResponseRatingSchema = new Schema(
+  {
+    questionId: { type: String, required: true, minlength: 1 },
+    score: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 5,
+      validate: {
+        validator: Number.isInteger,
+        message: 'Question response score must be an integer.'
+      }
+    },
+    answerNote: { type: String, default: '', maxlength: 400 }
+  },
+  { _id: false }
+);
+
 const ApplicationScorecardSchema = new Schema<IApplicationScorecard>(
   {
     reviewerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -213,6 +233,7 @@ const ApplicationScorecardSchema = new Schema<IApplicationScorecard>(
         message: 'At least one criterion rating is required.'
       }
     },
+    questionResponses: { type: [QuestionResponseRatingSchema], default: [] },
     overallNotes: { type: String, required: true, minlength: 10, trim: true },
     concernsOrGaps: { type: String, default: '', maxlength: 600 },
     submittedAt: { type: Date, default: Date.now }

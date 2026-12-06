@@ -6,6 +6,7 @@ from openai import OpenAI
 from pydantic import SecretStr, ValidationError
 
 from app.ai import llm_client
+from app.ai.interview_service import InterviewGuide, InterviewSummary
 from app.ai.job_analyzer import JobAnalysis
 from app.api.routes import internal
 from app.core.config import (
@@ -60,6 +61,105 @@ def test_internal_endpoint_accepts_configured_token(
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_interview_guide_endpoint_is_protected_and_unwraps_response(
+    configured_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    guide = InterviewGuide.model_validate(
+        {
+            "questions": [
+                {
+                    "id": f"q{index}",
+                    "competency": "Technical & Problem Solving",
+                    "question": f"Question {index}?",
+                    "targetReason": "Assess relevant experience",
+                    "rubricCues": {
+                        "weak_1": "Weak",
+                        "meetsBar_3": "Adequate",
+                        "exceptional_5": "Strong",
+                    },
+                }
+                for index in range(1, 5)
+            ],
+            "focusAreas": ["API design"],
+            "generatedAt": "2026-12-06T00:00:00Z",
+        }
+    )
+
+    async def fake_generate_guide(**_kwargs: object) -> InterviewGuide:
+        return guide
+
+    monkeypatch.setattr(internal, "generate_interview_guide", fake_generate_guide)
+    body = {"jobData": {"title": "Engineer"}, "resumeData": {"skills": ["Python"]}}
+
+    assert configured_client.post(
+        "/internal/interview/generate-guide", json=body
+    ).status_code == 401
+    response = configured_client.post(
+        "/internal/interview/generate-guide",
+        headers={"X-Internal-Service-Token": "test-internal-token"},
+        json=body,
+    )
+
+    assert response.status_code == 200
+    assert set(response.json()) == {"guide"}
+    assert len(response.json()["guide"]["questions"]) == 4
+
+
+def test_interview_summary_endpoint_filters_legacy_scorecard_fields(
+    configured_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    received: dict[str, object] = {}
+    summary = InterviewSummary.model_validate(
+        {
+            "executiveSummary": "Relevant evidence supports the recommendation.",
+            "keyStrengths": ["Problem solving"],
+            "risksAndGaps": [],
+            "recommendedDecision": "hire",
+            "decisionRationale": "Submitted scores meet the role criteria.",
+            "generatedAt": "2026-12-06T00:00:00Z",
+        }
+    )
+
+    async def fake_generate_summary(**kwargs: object) -> InterviewSummary:
+        received.update(kwargs)
+        return summary
+
+    monkeypatch.setattr(internal, "generate_interview_summary", fake_generate_summary)
+    response = configured_client.post(
+        "/internal/interview/summarize",
+        headers={"X-Internal-Service-Token": "test-internal-token"},
+        json={
+            "jobData": {"title": "Engineer"},
+            "resumeData": {},
+            "scorecards": [
+                {
+                    "stageName": "Technical Interview",
+                    "overallRecommendation": "hire",
+                    "criteriaRatings": [{"criterion": "Problem solving", "score": 4}],
+                    "overallNotes": "Provided detailed and relevant examples.",
+                    "comments": "LEGACY_RAW_COMMENT",
+                    "reviewerId": "LEGACY_RAW_REVIEWER",
+                    "ratings": {"legacy": 1},
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert set(response.json()) == {"summary"}
+    card = received["scorecards"][0]
+    assert set(card.model_dump()) == {
+        "stageName",
+        "overallRecommendation",
+        "criteriaRatings",
+        "questionResponses",
+        "overallNotes",
+        "concernsOrGaps",
+    }
 
 
 def test_rag_embedding_endpoint_returns_embedding(

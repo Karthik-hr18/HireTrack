@@ -3,9 +3,17 @@
 import logging
 from app.ai.job_analyzer import analyze_job
 from app.ai.matching_service import assess_candidate_match
+from app.ai.interview_service import (
+    InterviewGuide,
+    InterviewSummary,
+    SubmittedScorecard,
+    generate_interview_guide,
+    generate_interview_summary,
+)
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
 
 from app.ai.resume_parser import process_resume
 from app.core.config import TEXT_MODEL
@@ -148,6 +156,82 @@ async def match_candidate(
             status_code=502,
             detail=str(error),
         ) from error
+
+
+class InterviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    jobData: dict[str, Any]
+    resumeData: dict[str, Any]
+
+
+class InterviewGuideRequest(InterviewRequest):
+    pass
+
+
+class InterviewGuideResponse(BaseModel):
+    guide: InterviewGuide
+
+
+class InterviewSummaryRequest(InterviewRequest):
+    scorecards: list[SubmittedScorecard] = Field(min_length=1)
+
+
+class InterviewSummaryResponse(BaseModel):
+    summary: InterviewSummary
+
+
+@router.post(
+    "/interview/generate-guide",
+    response_model=InterviewGuideResponse,
+)
+async def create_interview_guide(
+    request: InterviewGuideRequest,
+) -> InterviewGuideResponse:
+    try:
+        guide = await generate_interview_guide(
+            job_data=request.jobData,
+            resume_data=request.resumeData,
+        )
+        return InterviewGuideResponse(guide=guide)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Interview guide generation failed.",
+        ) from exc
+    except Exception as exc:
+        logger.exception("Interview guide generation failed.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Interview guide generation failed.",
+        ) from exc
+
+
+@router.post(
+    "/interview/summarize",
+    response_model=InterviewSummaryResponse,
+)
+async def summarize_interview(
+    request: InterviewSummaryRequest,
+) -> InterviewSummaryResponse:
+    try:
+        summary = await generate_interview_summary(
+            job_data=request.jobData,
+            resume_data=request.resumeData,
+            scorecards=request.scorecards,
+        )
+        return InterviewSummaryResponse(summary=summary)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Interview summary generation failed.",
+        ) from exc
+    except Exception as exc:
+        logger.exception("Interview summary generation failed.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Interview summary generation failed.",
+        ) from exc
 
 
 class EmbedRequest(BaseModel):

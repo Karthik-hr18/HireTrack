@@ -2,6 +2,7 @@ import {
   AiInterviewSummary,
   CriterionRating,
   InterviewGuide,
+  QuestionResponseRating,
   ScorecardRecommendation,
   UserRoleType,
   PipelineStageType,
@@ -129,6 +130,7 @@ export interface ApplicationScorecardEntity {
   stageName: string;
   overallRecommendation: ScorecardRecommendation;
   criteriaRatings: CriterionRating[];
+  questionResponses: QuestionResponseRating[];
   overallNotes: string;
   concernsOrGaps: string;
   submittedAt: Date | string;

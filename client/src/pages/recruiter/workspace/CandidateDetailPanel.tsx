@@ -10,7 +10,13 @@ import { RejectionCard } from './RejectionCard';
 import { getNormalizedPdfUrl } from '../../../utils/pdfUtils';
 import { PdfViewer } from '../../../components/ui/PdfViewer';
 import { renderSourceBadge } from './CandidateRow';
-import type { ApplicationAiMatching } from '@hiretrack/shared';
+import type {
+  AiInterviewSummary,
+  ApplicationAiMatching,
+  ApplicationScorecardEntity,
+  InterviewGuide,
+  ScorecardRecommendation
+} from '@hiretrack/shared';
 
 // ─── Tab configuration ────────────────────────────────────────────────────────
 export type DetailTab =
@@ -38,6 +44,9 @@ export interface DetailApplication {
   experience: number;
   resumeUrl?: string;
   aiMatching?: ApplicationAiMatching;
+  interviewGuide?: InterviewGuide | null;
+  scorecards?: ApplicationScorecardEntity[];
+  aiInterviewSummary?: AiInterviewSummary | null;
   phone?: string;
   address?: string;
   country?: string;
@@ -769,6 +778,9 @@ const TabContent: React.FC<TabContentProps> = ({
     case 'interviews': {
       return (
         <div className="tab-content tab-content--interviews">
+          {(isAdmin || isRecruiter) && (
+            <InterviewGuideSection app={app} onRefresh={onRefresh} />
+          )}
           {interviews.length === 0 ? (
             <EmptyState
               icon="📅"
@@ -832,6 +844,21 @@ const TabContent: React.FC<TabContentProps> = ({
 
       return (
         <div className="tab-content tab-content--scorecards">
+          {(isAdmin || isRecruiter) && (
+            <>
+              <ApplicationScorecardForm
+                app={app}
+                onRefresh={onRefresh}
+              />
+              <AiInterviewSummaryPanel
+                app={app}
+                onRefresh={onRefresh}
+              />
+            </>
+          )}
+          {(app.scorecards?.length ?? 0) > 0 && (
+            <EmbeddedScorecardList scorecards={app.scorecards ?? []} />
+          )}
           {/* Conduct Interview CTA for scheduled interviews */}
           {activeInterview && (
             <div style={{ padding: 16, backgroundColor: 'rgba(79, 70, 229, 0.06)', borderRadius: 14, border: '1px solid rgba(79, 70, 229, 0.18)', marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -971,6 +998,369 @@ const TabContent: React.FC<TabContentProps> = ({
       return null;
   }
 };
+
+const INTERVIEW_COMPETENCIES = [
+  'Technical & Problem Solving',
+  'Communication & Articulation',
+  'Culture Alignment & Collaboration',
+  'Role-Specific Depth'
+] as const;
+
+const RECOMMENDATIONS: Array<{ value: ScorecardRecommendation; label: string }> = [
+  { value: 'strong_hire', label: 'Strong Hire' },
+  { value: 'hire', label: 'Hire' },
+  { value: 'no_hire', label: 'No Hire' },
+  { value: 'strong_no_hire', label: 'Strong No Hire' }
+];
+
+const cardStyle: React.CSSProperties = {
+  marginBottom: 16,
+  padding: 18,
+  border: '1px solid var(--gray-border)',
+  borderRadius: 12,
+  background: '#fff'
+};
+
+const InterviewGuideSection: React.FC<{
+  app: DetailApplication;
+  onRefresh: () => void;
+}> = ({ app, onRefresh }) => {
+  const token = localStorage.getItem('token');
+  const apiUrl = import.meta.env.VITE_API_URL || '';
+  const [guide, setGuide] = useState<InterviewGuide | null>(app.interviewGuide ?? null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setGuide(app.interviewGuide ?? null);
+  }, [app._id, app.interviewGuide]);
+
+  const generate = async () => {
+    if (!token) return;
+    try {
+      setLoading(true);
+      setError(null);
+      const force = guide ? '?force=true' : '';
+      const response = await fetch(`${apiUrl}/api/applications/${app._id}/interview-guide${force}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not generate the interview guide.');
+      setGuide(data.guide as InterviewGuide);
+      onRefresh();
+    } catch (requestError) {
+      setError((requestError as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section style={cardStyle} aria-labelledby="interview-guide-title">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <div>
+          <h3 id="interview-guide-title" style={{ margin: 0, fontSize: 16 }}>AI Interview Guide</h3>
+          <p style={{ margin: '4px 0 0', color: 'var(--gray-text-muted)', fontSize: 12 }}>
+            Tailored questions and grading cues are cached on this application.
+          </p>
+        </div>
+        <button type="button" className="btn-primary-sm" onClick={generate} disabled={loading}>
+          {loading ? 'Generating…' : guide ? 'Regenerate Guide' : 'Generate Interview Guide'}
+        </button>
+      </div>
+
+      {error && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{error}</p>}
+      {guide && (
+        <>
+          {guide.focusAreas.length > 0 && (
+            <p style={{ fontSize: 13 }}><strong>Focus areas:</strong> {guide.focusAreas.join(' · ')}</p>
+          )}
+          <div style={{ display: 'grid', gap: 10 }}>
+            {guide.questions.map((question, index) => (
+              <article key={question.id} style={{ padding: 14, borderRadius: 9, background: 'var(--gray-surface)', border: '1px solid var(--gray-border)' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 5 }}>
+                  {index + 1}. {question.competency}
+                </div>
+                <p style={{ margin: '0 0 8px', fontWeight: 600, fontSize: 14 }}>{question.question}</p>
+                <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--gray-text-muted)' }}>
+                  <strong>Why this question:</strong> {question.targetReason}
+                </p>
+                <details>
+                  <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Show 1 / 3 / 5 rubric cues</summary>
+                  <div style={{ display: 'grid', gap: 6, marginTop: 10, fontSize: 12 }}>
+                    <p style={{ margin: 0 }}><strong>1 · Weak:</strong> {question.rubricCues.weak_1}</p>
+                    <p style={{ margin: 0 }}><strong>3 · Meets bar:</strong> {question.rubricCues.meetsBar_3}</p>
+                    <p style={{ margin: 0 }}><strong>5 · Exceptional:</strong> {question.rubricCues.exceptional_5}</p>
+                  </div>
+                </details>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+};
+
+const ApplicationScorecardForm: React.FC<{
+  app: DetailApplication;
+  onRefresh: () => void;
+}> = ({ app, onRefresh }) => {
+  const token = localStorage.getItem('token');
+  const apiUrl = import.meta.env.VITE_API_URL || '';
+  const [stageName, setStageName] = useState('Technical Interview');
+  const [recommendation, setRecommendation] = useState<ScorecardRecommendation>('hire');
+  const [criteriaRatings, setCriteriaRatings] = useState(
+    INTERVIEW_COMPETENCIES.map((criterion) => ({ criterion, score: '', evidenceNote: '' }))
+  );
+  const [questionResponses, setQuestionResponses] = useState(
+    (app.interviewGuide?.questions ?? []).map((question) => ({
+      questionId: question.id,
+      question: question.question,
+      score: '',
+      answerNote: ''
+    }))
+  );
+  const [overallNotes, setOverallNotes] = useState('');
+  const [concernsOrGaps, setConcernsOrGaps] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setQuestionResponses((app.interviewGuide?.questions ?? []).map((question) => ({
+      questionId: question.id,
+      question: question.question,
+      score: '',
+      answerNote: ''
+    })));
+  }, [app._id, app.interviewGuide]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token) return;
+    try {
+      setSaving(true);
+      setError(null);
+      setSaved(false);
+      const response = await fetch(`${apiUrl}/api/applications/${app._id}/scorecards`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          stageName,
+          overallRecommendation: recommendation,
+          criteriaRatings: criteriaRatings.map((item) => ({
+            ...item,
+            score: Number(item.score)
+          })),
+          questionResponses: questionResponses
+            .filter((item) => item.score !== '')
+            .map(({ questionId, score, answerNote }) => ({
+              questionId,
+              score: Number(score),
+              answerNote
+            })),
+          overallNotes,
+          concernsOrGaps
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not save the scorecard.');
+      setSaved(true);
+      setOverallNotes('');
+      setConcernsOrGaps('');
+      setCriteriaRatings(INTERVIEW_COMPETENCIES.map((criterion) => ({ criterion, score: '', evidenceNote: '' })));
+      setQuestionResponses((app.interviewGuide?.questions ?? []).map((question) => ({
+        questionId: question.id,
+        question: question.question,
+        score: '',
+        answerNote: ''
+      })));
+      onRefresh();
+    } catch (requestError) {
+      setError((requestError as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section style={cardStyle} aria-labelledby="application-scorecard-title">
+      <h3 id="application-scorecard-title" style={{ margin: '0 0 14px', fontSize: 16 }}>Candidate Evaluation Scorecard</h3>
+      <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
+        <label style={{ display: 'grid', gap: 5, fontSize: 12, fontWeight: 600 }}>
+          Interview stage
+          <input value={stageName} onChange={(event) => setStageName(event.target.value)} required minLength={1} />
+        </label>
+        <label style={{ display: 'grid', gap: 5, fontSize: 12, fontWeight: 600 }}>
+          Overall recommendation
+          <select value={recommendation} onChange={(event) => setRecommendation(event.target.value as ScorecardRecommendation)}>
+            {RECOMMENDATIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <strong style={{ fontSize: 13 }}>Competency ratings</strong>
+          {criteriaRatings.map((rating, index) => (
+            <div key={rating.criterion} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, 1fr) 100px 2fr', gap: 8, alignItems: 'center' }}>
+              <label htmlFor={`criterion-${index}`} style={{ fontSize: 12 }}>{rating.criterion}</label>
+              <select
+                id={`criterion-${index}`}
+                required
+                value={rating.score}
+                onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: event.target.value } : item))}
+                aria-label={`${rating.criterion} score`}
+              >
+                <option value="">Rate 1–5</option>
+                {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
+              </select>
+              <input
+                value={rating.evidenceNote}
+                maxLength={400}
+                onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
+                placeholder="Evidence note (optional)"
+                aria-label={`${rating.criterion} evidence note`}
+              />
+            </div>
+          ))}
+        </div>
+        {questionResponses.length > 0 && (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <strong style={{ fontSize: 13 }}>Interview question ratings (optional)</strong>
+            {questionResponses.map((item, index) => (
+              <div key={item.questionId} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) 100px 2fr', gap: 8, alignItems: 'center' }}>
+                <label htmlFor={`question-response-${index}`} style={{ fontSize: 12 }}>{item.question}</label>
+                <select
+                  id={`question-response-${index}`}
+                  value={item.score}
+                  onChange={(event) => setQuestionResponses((previous) => previous.map((entry, itemIndex) => itemIndex === index ? { ...entry, score: event.target.value } : entry))}
+                  aria-label="Question response score"
+                >
+                  <option value="">Not rated</option>
+                  {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
+                </select>
+                <input
+                  value={item.answerNote}
+                  maxLength={400}
+                  onChange={(event) => setQuestionResponses((previous) => previous.map((entry, itemIndex) => itemIndex === index ? { ...entry, answerNote: event.target.value } : entry))}
+                  placeholder="Answer evidence (optional)"
+                  aria-label="Question answer evidence"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        <label style={{ display: 'grid', gap: 5, fontSize: 12, fontWeight: 600 }}>
+          Overall feedback notes
+          <textarea value={overallNotes} onChange={(event) => setOverallNotes(event.target.value)} minLength={10} required rows={4} />
+        </label>
+        <label style={{ display: 'grid', gap: 5, fontSize: 12, fontWeight: 600 }}>
+          Concerns or gaps (optional)
+          <textarea value={concernsOrGaps} onChange={(event) => setConcernsOrGaps(event.target.value)} maxLength={600} rows={2} />
+        </label>
+        {error && <p role="alert" style={{ margin: 0, color: 'var(--error)', fontSize: 13 }}>{error}</p>}
+        {saved && <p role="status" style={{ margin: 0, color: 'var(--success)', fontSize: 13 }}>Scorecard saved.</p>}
+        <button type="submit" className="btn-primary-sm" disabled={saving}>
+          {saving ? 'Saving…' : 'Save Evaluation Scorecard'}
+        </button>
+      </form>
+    </section>
+  );
+};
+
+const AiInterviewSummaryPanel: React.FC<{
+  app: DetailApplication;
+  onRefresh: () => void;
+}> = ({ app, onRefresh }) => {
+  const token = localStorage.getItem('token');
+  const apiUrl = import.meta.env.VITE_API_URL || '';
+  const [summary, setSummary] = useState<AiInterviewSummary | null>(app.aiInterviewSummary ?? null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const scorecardCount = app.scorecards?.length ?? 0;
+
+  useEffect(() => {
+    setSummary(app.aiInterviewSummary ?? null);
+  }, [app._id, app.aiInterviewSummary]);
+
+  const draft = async () => {
+    if (!token) return;
+    try {
+      setLoading(true);
+      setError(null);
+      const force = summary ? '?force=true' : '';
+      const response = await fetch(`${apiUrl}/api/applications/${app._id}/interview-summary${force}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not draft the interview summary.');
+      setSummary(data.summary as AiInterviewSummary);
+      onRefresh();
+    } catch (requestError) {
+      setError((requestError as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section style={cardStyle} aria-labelledby="ai-interview-summary-title">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <h3 id="ai-interview-summary-title" style={{ margin: 0, fontSize: 16 }}>AI Hiring Summary Draft</h3>
+        <button type="button" className="btn-primary-sm" onClick={draft} disabled={loading || scorecardCount < 1}>
+          {loading ? 'Drafting…' : summary ? 'Regenerate Summary' : 'Draft AI Hiring Summary'}
+        </button>
+      </div>
+      {scorecardCount < 1 && <p style={{ color: 'var(--gray-text-muted)', fontSize: 12 }}>Save at least one evaluation scorecard to draft a summary.</p>}
+      {error && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{error}</p>}
+      {summary && (
+        <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
+          <p style={{ margin: 0 }}><strong>Executive summary:</strong> {summary.executiveSummary}</p>
+          <div>
+            <strong style={{ fontSize: 13 }}>Key strengths</strong>
+            <ul>{summary.keyStrengths.map((strength, index) => <li key={`${strength}-${index}`}>{strength}</li>)}</ul>
+          </div>
+          <div>
+            <strong style={{ fontSize: 13 }}>Risks and gaps</strong>
+            <ul>{summary.risksAndGaps.map((risk, index) => <li key={`${risk}-${index}`}>{risk}</li>)}</ul>
+          </div>
+          <p style={{ margin: 0 }}><strong>Draft recommendation:</strong> {RECOMMENDATIONS.find((item) => item.value === summary.recommendedDecision)?.label}</p>
+          <p style={{ margin: 0 }}><strong>Rationale:</strong> {summary.decisionRationale}</p>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--gray-text-muted)' }}>AI-generated draft for recruiter review; not an automated hiring decision.</p>
+        </div>
+      )}
+    </section>
+  );
+};
+
+const EmbeddedScorecardList: React.FC<{ scorecards: ApplicationScorecardEntity[] }> = ({ scorecards }) => (
+  <section style={cardStyle} aria-labelledby="saved-application-scorecards">
+    <h3 id="saved-application-scorecards" style={{ margin: '0 0 12px', fontSize: 16 }}>Saved Evaluations</h3>
+    <div style={{ display: 'grid', gap: 10 }}>
+      {scorecards.map((scorecard, index) => (
+        <article key={scorecard._id ?? `${scorecard.stageName}-${index}`} style={{ padding: 14, borderRadius: 9, background: 'var(--gray-surface)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+            <strong>{scorecard.stageName}</strong>
+            <strong>{RECOMMENDATIONS.find((item) => item.value === scorecard.overallRecommendation)?.label}</strong>
+          </div>
+          <p style={{ fontSize: 12 }}>{scorecard.overallNotes}</p>
+          {scorecard.criteriaRatings.map((rating) => (
+            <p key={rating.criterion} style={{ fontSize: 12, margin: '5px 0' }}>
+              <strong>{rating.criterion}:</strong> {rating.score}/5{rating.evidenceNote ? ` — ${rating.evidenceNote}` : ''}
+            </p>
+          ))}
+          {scorecard.questionResponses.map((rating) => (
+            <p key={rating.questionId} style={{ fontSize: 12, margin: '5px 0' }}>
+              <strong>Question response:</strong> {rating.score}/5{rating.answerNote ? ` — ${rating.answerNote}` : ''}
+            </p>
+          ))}
+          {scorecard.concernsOrGaps && <p style={{ fontSize: 12 }}><strong>Concerns/gaps:</strong> {scorecard.concernsOrGaps}</p>}
+        </article>
+      ))}
+    </div>
+  </section>
+);
 
 
 

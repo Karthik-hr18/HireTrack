@@ -17,6 +17,12 @@ The service uses `@cf/meta/llama-4-scout-17b-16e-instruct` for text generation a
 credentials on the Python service only. Never commit `.env` or place real
 credentials in `.env.example`.
 
+The protected internal interview endpoints generate cached application interview
+guides and hiring-summary drafts through the existing Workers AI client:
+`POST /internal/interview/generate-guide` and
+`POST /internal/interview/summarize`. Resume and interviewer note content is
+treated as untrusted input.
+
 The ingestion script writes BGE embeddings to the versioned MongoDB collection
 `knowledgechunks_bge_small_en_v1_5`; the previous `knowledgechunks` collection
 is re-embedded into the new collection and left untouched for rollback. New PDF

@@ -10,6 +10,11 @@ import {
   addApplicationNote,
   recruiterAddCandidate
 } from '../controllers/applicationController';
+import {
+  addApplicationInterviewScorecard,
+  generateApplicationInterviewGuide,
+  generateApplicationInterviewSummary
+} from '../controllers/applicationInterviewController';
 import { authenticate, authorize, requireVerifiedEmail } from '../middleware/auth';
 import { uploadResume } from '../middleware/upload';
 
@@ -27,6 +32,9 @@ router.post('/manual', authenticate, requireVerifiedEmail, authorize('recruiter'
 router.get('/', authenticate, authorize('recruiter', 'admin'), getManageApplications);
 router.get('/:id/resume', authenticate, authorize('candidate', 'recruiter', 'admin'), streamApplicationResume);
 router.get('/:id', authenticate, authorize('recruiter', 'admin'), getApplicationById);
+router.post('/:id/interview-guide', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), generateApplicationInterviewGuide);
+router.post('/:id/scorecards', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), addApplicationInterviewScorecard);
+router.post('/:id/interview-summary', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), generateApplicationInterviewSummary);
 router.post('/:id/advance', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), advanceApplication);
 router.post('/:id/reject', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), rejectApplication);
 router.post('/:id/notes', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), addApplicationNote);
