@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
-  ArrowLeft, FileText, Calendar, Star, 
+  ArrowLeft, ArrowRight, FileText, Calendar, Star,
   Check, CheckCircle2, AlertCircle, Sparkles, Send, Award, Clock,
   ChevronDown, Circle, Info, Mail
 } from 'lucide-react';
@@ -111,7 +111,7 @@ export const ConductInterviewPage: React.FC = () => {
   const [guide, setGuide] = useState<InterviewGuide | null>(null);
   const [guideLoading, setGuideLoading] = useState(false);
   const [guideError, setGuideError] = useState<string | null>(null);
-  const guideQuestionsRef = useRef<HTMLDivElement>(null);
+  const [activeGuideQuestionIndex, setActiveGuideQuestionIndex] = useState(0);
   const [questionResponses, setQuestionResponses] = useState<Array<{
     questionId: string;
     question: string;
@@ -352,6 +352,13 @@ export const ConductInterviewPage: React.FC = () => {
   const candidate = (app?.candidate || interview.candidate) as { name?: string; email?: string } | undefined;
   const job = (app?.job || interview.job) as { title?: string; location?: string; description?: string; requirements?: string } | undefined;
   const isTech = interview.type === 'technical';
+  const activeGuideQuestionIndexSafe = guide?.questions.length
+    ? Math.min(activeGuideQuestionIndex, guide.questions.length - 1)
+    : 0;
+  const activeGuideQuestion = guide?.questions[activeGuideQuestionIndexSafe];
+  const activeQuestionResponse = activeGuideQuestion
+    ? questionResponses.find((response) => response.questionId === activeGuideQuestion.id)
+    : undefined;
   const progressSections = [
     { label: 'Candidate details', complete: Boolean(candidate?.name && job?.title) },
     { label: 'Interview guide', complete: Boolean(guide) },
@@ -366,12 +373,6 @@ export const ConductInterviewPage: React.FC = () => {
   const averageRating = criteriaRatings.length > 0
     ? (criteriaRatings.reduce((total, rating) => total + rating.score, 0) / criteriaRatings.length).toFixed(1)
     : '0.0';
-
-  const setGuideDetailsExpanded = (expanded: boolean) => {
-    guideQuestionsRef.current?.querySelectorAll<HTMLDetailsElement>('details').forEach((details) => {
-      details.open = expanded;
-    });
-  };
 
   if (success) {
     return (
@@ -607,75 +608,113 @@ export const ConductInterviewPage: React.FC = () => {
                       </div>
                     </div>
                   )}
-                  {guide.questions.length > 1 && (
-                    <div className="conduct-guide__controls">
-                      <span>{guide.questions.length} tailored questions</span>
-                      <button type="button" onClick={() => setGuideDetailsExpanded(true)}>Expand all</button>
-                      <span aria-hidden="true">·</span>
-                      <button type="button" onClick={() => setGuideDetailsExpanded(false)}>Collapse all</button>
-                    </div>
-                  )}
-                  <div className="conduct-guide__questions" ref={guideQuestionsRef}>
-                    {guide.questions.map((question, index) => {
-                      const responseIndex = questionResponses.findIndex((item) => item.questionId === question.id);
-                      const response = questionResponses[responseIndex];
-                      return (
-                        <article key={question.id} className="conduct-question">
+                  {guide.questions.length > 0 ? (
+                    <div className="conduct-guide__workspace">
+                      <nav className="conduct-guide__navigator" aria-label="Interview questions">
+                        {guide.questions.map((question, index) => (
+                          <button
+                            key={question.id}
+                            type="button"
+                            className={`conduct-guide__nav-item${index === activeGuideQuestionIndexSafe ? ' is-active' : ''}`}
+                            aria-current={index === activeGuideQuestionIndexSafe ? 'step' : undefined}
+                            aria-label={`Question ${index + 1}: ${question.competency}`}
+                            onClick={() => setActiveGuideQuestionIndex(index)}
+                          >
+                            <span className="conduct-guide__nav-number">{String(index + 1).padStart(2, '0')}</span>
+                            <span className="conduct-guide__nav-copy">
+                              <strong>{question.competency}</strong>
+                              <small>Question {index + 1}</small>
+                            </span>
+                          </button>
+                        ))}
+                      </nav>
+                      <label className="conduct-guide__mobile-selector">
+                        Select interview question
+                        <select
+                          value={activeGuideQuestionIndexSafe}
+                          onChange={(event) => setActiveGuideQuestionIndex(Number(event.target.value))}
+                        >
+                          {guide.questions.map((question, index) => (
+                            <option key={question.id} value={index}>
+                              {index + 1}. {question.competency}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {activeGuideQuestion && (
+                        <article className="conduct-question" aria-label={`Question ${activeGuideQuestionIndexSafe + 1}`}>
                           <div className="conduct-question__topline">
-                            <span className="conduct-guide__chip">{question.competency}</span>
-                            <h3>Question {index + 1}</h3>
+                            <span className="conduct-guide__chip">{activeGuideQuestion.competency}</span>
+                            <span>Question {activeGuideQuestionIndexSafe + 1} of {guide.questions.length}</span>
                           </div>
-                          <details className="conduct-question__details" open={index === 0} aria-label={`Question ${index + 1}: ${question.question}`}>
-                            <summary className="conduct-question__prompt">
-                              <span>{question.question}</span>
+                          <h3 aria-live="polite">{activeGuideQuestion.question}</h3>
+                          <p className="conduct-question__reason">
+                            <Info size={15} aria-hidden="true" />
+                            <span><strong>Why this question</strong> {activeGuideQuestion.targetReason}</span>
+                          </p>
+                          <details className="conduct-question__rubric">
+                            <summary className="conduct-question__rubric-toggle">
+                              <span>Show 1 / 3 / 5 rubric cues</span>
                               <ChevronDown size={16} aria-hidden="true" />
                             </summary>
-                            <div className="conduct-question__body">
-                              <p className="conduct-question__reason">
-                                <Info size={15} aria-hidden="true" />
-                                <span><strong>Why this question</strong> {question.targetReason}</span>
-                              </p>
-                              <details className="conduct-question__rubric" open={index === 0}>
-                                <summary className="conduct-question__rubric-toggle">
-                                  <span>Show 1 / 3 / 5 rubric cues</span>
-                                  <ChevronDown size={16} aria-hidden="true" />
-                                </summary>
-                                <div className="conduct-rubric-grid">
-                                  <div><h4>1 · Weak</h4><p>{question.rubricCues.weak_1}</p></div>
-                                  <div><h4>3 · Meets bar</h4><p>{question.rubricCues.meetsBar_3}</p></div>
-                                  <div><h4>5 · Exceptional</h4><p>{question.rubricCues.exceptional_5}</p></div>
-                                </div>
-                              </details>
-                              {response && (
-                                <div className="conduct-question__fields">
-                                  <label className="conduct-field">
-                                    Question rating (optional)
-                                    <select
-                                      value={response.score}
-                                      aria-label={`Question rating for question ${index + 1}`}
-                                      onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, score: event.target.value ? Number(event.target.value) : '' } : item))}
-                                    >
-                                      <option value="">Not rated</option>
-                                      {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
-                                    </select>
-                                  </label>
-                                  <label className="conduct-field">
-                                    Answer evidence (optional)
-                                    <input
-                                      value={response.answerNote}
-                                      maxLength={400}
-                                      onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, answerNote: event.target.value } : item))}
-                                      placeholder="Add a brief note about the candidate's answer"
-                                    />
-                                  </label>
-                                </div>
-                              )}
+                            <div className="conduct-rubric-grid">
+                              <div><h4>1 · Weak</h4><p>{activeGuideQuestion.rubricCues.weak_1}</p></div>
+                              <div><h4>3 · Meets bar</h4><p>{activeGuideQuestion.rubricCues.meetsBar_3}</p></div>
+                              <div><h4>5 · Exceptional</h4><p>{activeGuideQuestion.rubricCues.exceptional_5}</p></div>
                             </div>
                           </details>
+                          {activeQuestionResponse && (
+                            <div className="conduct-question__fields">
+                              <label className="conduct-field">
+                                Question rating (optional)
+                                <select
+                                  value={activeQuestionResponse.score}
+                                  aria-label={`Question rating for question ${activeGuideQuestionIndexSafe + 1}`}
+                                  onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === activeGuideQuestion.id ? { ...item, score: event.target.value ? Number(event.target.value) : '' } : item))}
+                                >
+                                  <option value="">Not rated</option>
+                                  {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
+                                </select>
+                              </label>
+                              <label className="conduct-field">
+                                Answer evidence (optional)
+                                <input
+                                  value={activeQuestionResponse.answerNote}
+                                  maxLength={400}
+                                  onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === activeGuideQuestion.id ? { ...item, answerNote: event.target.value } : item))}
+                                  placeholder="Add a brief note about the candidate's answer"
+                                />
+                              </label>
+                            </div>
+                          )}
+                          <div className="conduct-guide__pager">
+                            <button
+                              type="button"
+                              className="conduct-guide__pager-button"
+                              disabled={activeGuideQuestionIndexSafe === 0}
+                              onClick={() => setActiveGuideQuestionIndex(activeGuideQuestionIndexSafe - 1)}
+                            >
+                              <ArrowLeft size={15} aria-hidden="true" /> Previous
+                            </button>
+                            <span>Question {activeGuideQuestionIndexSafe + 1} of {guide.questions.length}</span>
+                            <button
+                              type="button"
+                              className="conduct-guide__pager-button"
+                              disabled={activeGuideQuestionIndexSafe === guide.questions.length - 1}
+                              onClick={() => setActiveGuideQuestionIndex(activeGuideQuestionIndexSafe + 1)}
+                            >
+                              Next <ArrowRight size={15} aria-hidden="true" />
+                            </button>
+                          </div>
                         </article>
-                      );
-                    })}
-                  </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="conduct-empty-state">
+                      <Sparkles size={20} aria-hidden="true" />
+                      <p>This guide does not contain any interview questions yet.</p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="conduct-empty-state">
