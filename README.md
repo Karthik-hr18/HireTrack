@@ -18,6 +18,7 @@ HireTrack is a modern B2B Applicant Tracking System (ATS) designed to streamline
 - **Pipeline Kanban & Table View:** Move candidates seamlessly across recruitment stages (`Applied`, `Screening`, `Interview Scheduled`, `Offer`, `Hired`, `Rejected`).
 - **Interview Scheduler:** Schedule technical and HR panel interviews with automated notification dispatches.
 - **Structured Scorecards:** Capture multi-evaluator feedback, ratings, and collapsed hiring recommendations.
+- **AI Interview Workflow:** Generate job- and resume-tailored interview questions with rubrics in the conduct workspace; submitting a scorecard automatically drafts a cached hiring summary for the candidate panel.
 - **Rejection Tracking:** Standardized rejection reason categorizations with structured feedback notes.
 
 ### Authentication

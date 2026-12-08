@@ -36,6 +36,8 @@ const makeApplication = () => ({
   job: '507f1f77bcf86cd799439013',
   interviewGuide: null,
   aiInterviewSummary: null,
+  aiInterviewSummaryStatus: null as 'PENDING' | 'COMPLETED' | 'FAILED' | null,
+  aiInterviewSummaryError: null as string | null,
   scorecards: [] as Array<Record<string, unknown>>,
   save: vi.fn().mockResolvedValue(undefined)
 });
@@ -117,6 +119,24 @@ describe('application interview controllers', () => {
   it('stores a valid structured scorecard on the application', async () => {
     const application = makeApplication();
     vi.mocked(Application.findById).mockResolvedValue(application as never);
+    vi.mocked(Resume.findById).mockResolvedValue({
+      parsingStatus: 'COMPLETED',
+      parsedProfile: { skills: [{ name: 'Node.js' }] }
+    } as never);
+    vi.mocked(Job.findById).mockResolvedValue({
+      title: 'Backend Engineer',
+      description: 'Build APIs',
+      minExperience: 1,
+      maxExperience: 4
+    } as never);
+    vi.mocked(generateInterviewSummaryWithAI).mockResolvedValue({
+      executiveSummary: 'The candidate demonstrated relevant experience.',
+      keyStrengths: ['Problem solving'],
+      risksAndGaps: [],
+      recommendedDecision: 'hire',
+      decisionRationale: 'The interview evidence supports a hire.',
+      generatedAt: new Date().toISOString()
+    });
 
     const response = makeResponse();
     await addApplicationInterviewScorecard(
@@ -130,8 +150,11 @@ describe('application interview controllers', () => {
       overallRecommendation: 'hire',
       questionResponses: [{ questionId: 'q1', score: 4 }]
     });
-    expect(application.save).toHaveBeenCalledOnce();
+    expect(generateInterviewSummaryWithAI).toHaveBeenCalledOnce();
+    expect(application.aiInterviewSummaryStatus).toBe('COMPLETED');
+    expect(application.save).toHaveBeenCalledTimes(2);
     expect(response.statusCode).toBe(201);
+    expect(response.body).toMatchObject({ summaryGenerated: true });
   });
 
   it('requires a saved scorecard before requesting a summary', async () => {

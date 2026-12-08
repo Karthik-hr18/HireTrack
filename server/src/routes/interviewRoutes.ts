@@ -9,7 +9,7 @@ const router = Router();
 router.post('/', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), scheduleInterview);
 router.get('/mine', authenticate, authorize('recruiter', 'admin'), getAdminInterviews);
 
-// Scorecard submission (Admins only)
-router.post('/:id/scorecard', authenticate, requireVerifiedEmail, authorize('admin'), submitScorecard);
+// Scorecard submission by recruiters and administrators
+router.post('/:id/scorecard', authenticate, requireVerifiedEmail, authorize('recruiter', 'admin'), submitScorecard);
 
 export default router;

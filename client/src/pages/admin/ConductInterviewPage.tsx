@@ -7,6 +7,7 @@ import {
 
 import { PdfViewerModal } from '../../components/ui/PdfViewerModal';
 import { SchedulingCard } from '../recruiter/workspace/SchedulingCard';
+import type { AiInterviewSummary, InterviewGuide } from '@hiretrack/shared';
 
 interface InterviewRecord {
   _id: string;
@@ -35,6 +36,8 @@ interface InterviewRecord {
     portfolioUrl?: string;
     currentCompany?: string;
     currentTitle?: string;
+    interviewGuide?: InterviewGuide | null;
+    aiInterviewSummary?: AiInterviewSummary | null;
   };
 }
 
@@ -59,6 +62,18 @@ export const ConductInterviewPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [showHrScheduler, setShowHrScheduler] = useState(false);
+  const [guide, setGuide] = useState<InterviewGuide | null>(null);
+  const [guideLoading, setGuideLoading] = useState(false);
+  const [guideError, setGuideError] = useState<string | null>(null);
+  const [questionResponses, setQuestionResponses] = useState<Array<{
+    questionId: string;
+    question: string;
+    score: number | '';
+    answerNote: string;
+  }>>([]);
+  const [submittedSummary, setSubmittedSummary] = useState<AiInterviewSummary | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryRetrying, setSummaryRetrying] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -68,8 +83,8 @@ export const ConductInterviewPage: React.FC = () => {
 
     const userJson = localStorage.getItem('user');
     const user = userJson ? JSON.parse(userJson) : null;
-    if (user?.role === 'recruiter') {
-      setError('Recruiters manage candidate pipelines and scheduling. Conducting evaluation sessions is restricted to assigned Interviewers and Administrators.');
+    if (user?.role !== 'admin' && user?.role !== 'recruiter') {
+      setError('Only recruiters and administrators can conduct interview evaluations.');
       setLoading(false);
       return;
     }
@@ -93,6 +108,7 @@ export const ConductInterviewPage: React.FC = () => {
 
         if (found) {
           setInterview(found);
+          setGuide(found.application?.interviewGuide ?? null);
           // Default recommendation based on type
           if (found.type === 'technical') {
             setRecommendation('pass');
@@ -114,6 +130,7 @@ export const ConductInterviewPage: React.FC = () => {
                 scheduledAt: schedInt.scheduledAt,
                 application: appData.application
               });
+              setGuide(appData.application?.interviewGuide ?? null);
               setRecommendation(schedInt.type === 'hr' ? 'hire' : 'pass');
             } else {
               throw new Error('No scheduled interview found for this candidate profile.');
@@ -131,6 +148,60 @@ export const ConductInterviewPage: React.FC = () => {
 
     fetchInterview();
   }, [id, token, apiUrl, navigate]);
+
+  useEffect(() => {
+    setQuestionResponses((guide?.questions ?? []).map((question) => ({
+      questionId: question.id,
+      question: question.question,
+      score: '',
+      answerNote: ''
+    })));
+  }, [guide]);
+
+  const handleGenerateGuide = async () => {
+    const applicationId = interview?.application?._id;
+    if (!applicationId || !token) {
+      setGuideError('The interview is not linked to an application.');
+      return;
+    }
+
+    try {
+      setGuideLoading(true);
+      setGuideError(null);
+      const force = guide ? '?force=true' : '';
+      const response = await fetch(`${apiUrl}/api/applications/${applicationId}/interview-guide${force}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not generate the interview guide.');
+      setGuide(data.guide as InterviewGuide);
+    } catch (requestError) {
+      setGuideError((requestError as Error).message);
+    } finally {
+      setGuideLoading(false);
+    }
+  };
+
+  const handleRetrySummary = async () => {
+    const applicationId = interview?.application?._id;
+    if (!applicationId || !token) return;
+    try {
+      setSummaryRetrying(true);
+      setSummaryError(null);
+      const response = await fetch(`${apiUrl}/api/applications/${applicationId}/interview-summary?force=true`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not draft the interview summary.');
+      setSubmittedSummary(data.summary as AiInterviewSummary);
+    } catch (requestError) {
+      setSummaryError((requestError as Error).message);
+    } finally {
+      setSummaryRetrying(false);
+    }
+  };
 
   const handleSubmitScorecard = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,6 +227,13 @@ export const ConductInterviewPage: React.FC = () => {
           recommendation,
           comments,
           ratings: { technical: techRating },
+          questionResponses: questionResponses
+            .filter((item) => item.score !== '')
+            .map(({ questionId, score, answerNote }) => ({
+              questionId,
+              score: Number(score),
+              answerNote
+            })),
           communication: commRating,
           cultureFit: cultureRating
         })
@@ -166,6 +244,9 @@ export const ConductInterviewPage: React.FC = () => {
         throw new Error(errData.message || 'Failed to submit interview scorecard.');
       }
 
+      const result = await response.json();
+      setSubmittedSummary(result.aiInterviewSummary ?? null);
+      setSummaryError(result.summaryError ?? null);
       setSuccess(true);
     } catch (err) {
       setError((err as Error).message);
@@ -240,6 +321,28 @@ export const ConductInterviewPage: React.FC = () => {
                 <p style={{ fontSize: 14, color: 'var(--gray-text-muted)', marginBottom: 24 }}>
                   Evaluation for <strong>{candidate?.name}</strong> has been saved.
                 </p>
+
+                {submittedSummary ? (
+                  <section style={{ textAlign: 'left', backgroundColor: '#f8fafc', border: '1px solid var(--gray-border)', borderRadius: 12, padding: 16, marginBottom: 20 }}>
+                    <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>AI Hiring Summary Draft</h3>
+                    <p style={{ margin: '0 0 10px', fontSize: 13 }}>{submittedSummary.executiveSummary}</p>
+                    <p style={{ margin: '0 0 8px', fontSize: 13 }}><strong>Recommendation:</strong> {submittedSummary.recommendedDecision.split('_').join(' ')}</p>
+                    <p style={{ margin: '0 0 8px', fontSize: 13 }}><strong>Key strengths:</strong> {submittedSummary.keyStrengths.join('; ') || 'None identified'}</p>
+                    <p style={{ margin: '0 0 8px', fontSize: 13 }}><strong>Risks and gaps:</strong> {submittedSummary.risksAndGaps.join('; ') || 'None identified'}</p>
+                    <p style={{ margin: 0, fontSize: 13 }}><strong>Rationale:</strong> {submittedSummary.decisionRationale}</p>
+                  </section>
+                ) : summaryError ? (
+                  <section style={{ textAlign: 'left', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: 16, marginBottom: 20 }}>
+                    <p role="alert" style={{ margin: '0 0 10px', fontSize: 13, color: '#9a3412' }}>{summaryError}</p>
+                    <button type="button" className="btn-primary-sm" onClick={handleRetrySummary} disabled={summaryRetrying}>
+                      {summaryRetrying ? 'Retrying summary…' : 'Retry AI Summary'}
+                    </button>
+                  </section>
+                ) : (
+                  <p role="status" style={{ fontSize: 13, marginBottom: 20 }}>
+                    Drafting the AI hiring summary…
+                  </p>
+                )}
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {isTech && (recommendation === 'pass' || recommendation === 'hire') && (
@@ -435,6 +538,77 @@ export const ConductInterviewPage: React.FC = () => {
                 Rate performance across evaluation criteria, provide structured notes, and select your recommendation.
               </p>
             </div>
+
+            <section style={{ marginBottom: 24, padding: 16, borderRadius: 12, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, color: 'var(--gray-text-primary)' }}>AI Interview Guide & Rubrics</h3>
+                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--gray-text-muted)' }}>
+                    Generate a guide tailored to the job and candidate resume. Review the rubric cues during the interview.
+                  </p>
+                </div>
+                <button type="button" className="btn-primary-sm" onClick={handleGenerateGuide} disabled={guideLoading}>
+                  {guideLoading ? 'Generating…' : guide ? 'Regenerate Guide' : 'Generate Interview Guide'}
+                </button>
+              </div>
+              {guideError && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{guideError}</p>}
+              {guide ? (
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {guide.focusAreas.length > 0 && (
+                    <p style={{ margin: 0, fontSize: 13 }}><strong>Focus areas:</strong> {guide.focusAreas.join(' · ')}</p>
+                  )}
+                  {guide.questions.map((question, index) => {
+                    const responseIndex = questionResponses.findIndex((item) => item.questionId === question.id);
+                    const response = questionResponses[responseIndex];
+                    return (
+                      <article key={question.id} style={{ padding: 14, borderRadius: 10, backgroundColor: '#ffffff', border: '1px solid var(--gray-border)' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 5 }}>
+                          {index + 1}. {question.competency}
+                        </div>
+                        <p style={{ margin: '0 0 8px', fontWeight: 600, fontSize: 14 }}>{question.question}</p>
+                        <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--gray-text-muted)' }}>
+                          <strong>Why this question:</strong> {question.targetReason}
+                        </p>
+                        <details>
+                          <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Show 1 / 3 / 5 rubric cues</summary>
+                          <div style={{ display: 'grid', gap: 6, marginTop: 10, fontSize: 12 }}>
+                            <p style={{ margin: 0 }}><strong>1 · Weak:</strong> {question.rubricCues.weak_1}</p>
+                            <p style={{ margin: 0 }}><strong>3 · Meets bar:</strong> {question.rubricCues.meetsBar_3}</p>
+                            <p style={{ margin: 0 }}><strong>5 · Exceptional:</strong> {question.rubricCues.exceptional_5}</p>
+                          </div>
+                        </details>
+                        {response && (
+                          <div style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', gap: 8, marginTop: 12 }}>
+                            <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                              Rating
+                              <select
+                                value={response.score}
+                                onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, score: event.target.value ? Number(event.target.value) : '' } : item))}
+                              >
+                                <option value="">Not rated</option>
+                                {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
+                              </select>
+                            </label>
+                            <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                              Answer evidence (optional)
+                              <input
+                                value={response.answerNote}
+                                maxLength={400}
+                                onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, answerNote: event.target.value } : item))}
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--gray-text-muted)' }}>
+                  No guide generated yet. Generate it here to show tailored questions and scoring rubrics.
+                </p>
+              )}
+            </section>
 
             {error && (
               <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', color: 'var(--error)', padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>

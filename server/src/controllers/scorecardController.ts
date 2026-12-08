@@ -3,8 +3,10 @@ import { Scorecard } from '../models/Scorecard';
 import { Interview } from '../models/Interview';
 import { Application } from '../models/Application';
 import { ActivityLog } from '../models/ActivityLog';
-import { SubmitScorecardSchema } from '@hiretrack/shared';
+import { ConductInterviewScorecardSchema } from '@hiretrack/shared';
 import mongoose from 'mongoose';
+import { generateAndCacheInterviewSummary } from '../services/applicationInterviewService';
+import type { IApplicationScorecard } from '../models/Application';
 
 export const submitScorecard = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -17,11 +19,13 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
       return res.status(400).json({ message: 'Invalid Interview ID', code: 'BAD_REQUEST' });
     }
 
-    const validatedData = SubmitScorecardSchema.parse(req.body);
+    const validatedData = ConductInterviewScorecardSchema.parse(req.body);
     const { 
       recommendation, 
       comments, 
       ratings,
+      questionResponses,
+      concernsOrGaps,
       communication,
       cultureFit,
       salaryExpectation,
@@ -34,10 +38,9 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
       return res.status(404).json({ message: 'Interview panel not found', code: 'NOT_FOUND' });
     }
 
-    // Verify current user is an Admin
-    if (req.user.role !== 'admin') {
+    if (req.user.role !== 'admin' && req.user.role !== 'recruiter') {
       return res.status(403).json({
-        message: 'Only admins are authorized to submit a scorecard for this interview.',
+        message: 'Only recruiters and admins can submit an interview scorecard.',
         code: 'FORBIDDEN'
       });
     }
@@ -88,6 +91,39 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
       salaryOffered,
       submittedBy: new mongoose.Types.ObjectId(req.user.id)
     });
+
+    const criterionRatings = [
+      {
+        criterion: 'Technical & Problem Solving',
+        score: ratings?.technical ?? 3,
+        evidenceNote: ''
+      },
+      {
+        criterion: 'Communication & Articulation',
+        score: communication ?? 3,
+        evidenceNote: ''
+      },
+      {
+        criterion: 'Culture Alignment & Collaboration',
+        score: cultureFit ?? 3,
+        evidenceNote: ''
+      }
+    ];
+    const structuredScorecard: IApplicationScorecard = {
+      _id: new mongoose.Types.ObjectId(),
+      reviewerId: new mongoose.Types.ObjectId(req.user.id),
+      stageName: interview.type === 'technical' ? 'Technical Interview' : 'HR Interview',
+      overallRecommendation: recommendation === 'reject' ? 'no_hire' : 'hire',
+      criteriaRatings: criterionRatings,
+      questionResponses,
+      overallNotes: comments,
+      concernsOrGaps,
+      submittedAt: new Date()
+    };
+    application.scorecards.push(structuredScorecard);
+    application.aiInterviewSummary = null;
+    application.aiInterviewSummaryStatus = 'PENDING';
+    application.aiInterviewSummaryError = null;
 
     // Mark Interview as completed
     interview.status = 'completed';
@@ -172,7 +208,24 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
         populate: { path: 'application', select: 'stage' }
       });
 
-    return res.status(201).json(populatedScorecard);
+    let summaryGenerated = false;
+    try {
+      await generateAndCacheInterviewSummary(application);
+      summaryGenerated = true;
+    } catch (summaryError) {
+      console.error('AI interview summary generation failed after scorecard submission:', summaryError);
+      application.aiInterviewSummaryStatus = 'FAILED';
+      application.aiInterviewSummaryError = 'The scorecard was saved, but the AI summary could not be generated.';
+      await application.save();
+    }
+
+    const responseData = populatedScorecard?.toObject() ?? scorecard.toObject();
+    return res.status(201).json({
+      ...responseData,
+      summaryGenerated,
+      summaryError: application.aiInterviewSummaryError,
+      aiInterviewSummary: application.aiInterviewSummary
+    });
   } catch (error) {
     return next(error);
   }

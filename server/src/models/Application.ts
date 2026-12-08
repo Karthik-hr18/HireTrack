@@ -73,6 +73,8 @@ export interface IApplication extends Document {
   interviewGuide: IApplicationInterviewGuide | null;
   scorecards: IApplicationScorecard[];
   aiInterviewSummary: IApplicationAiInterviewSummary | null;
+  aiInterviewSummaryStatus?: 'PENDING' | 'COMPLETED' | 'FAILED' | null;
+  aiInterviewSummaryError?: string | null;
   phone: string;
   country: string;
   address: string;
@@ -300,6 +302,12 @@ const ApplicationSchema: Schema = new Schema(
     interviewGuide: { type: InterviewGuideSchema, default: null },
     scorecards: { type: [ApplicationScorecardSchema], default: [] },
     aiInterviewSummary: { type: AiInterviewSummarySchema, default: null },
+    aiInterviewSummaryStatus: {
+      type: String,
+      enum: ['PENDING', 'COMPLETED', 'FAILED'],
+      default: null
+    },
+    aiInterviewSummaryError: { type: String, default: null, maxlength: 300 },
     phone: { type: String, required: true },
     country: { type: String, required: true },
     address: { type: String, required: true },

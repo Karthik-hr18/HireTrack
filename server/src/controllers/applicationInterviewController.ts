@@ -2,12 +2,13 @@ import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { createScorecardSchema } from '@hiretrack/shared';
 import { Application } from '../models/Application';
-import { Job } from '../models/Job';
-import { Resume } from '../models/Resume';
 import {
-  generateInterviewGuideWithAI,
-  generateInterviewSummaryWithAI
+  generateInterviewGuideWithAI
 } from '../services/aiClient';
+import {
+  generateAndCacheInterviewSummary,
+  loadInterviewContext
+} from '../services/applicationInterviewService';
 
 const findApplication = async (id: string) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -18,34 +19,6 @@ const findApplication = async (id: string) => {
     return { error: 'Application not found.', statusCode: 404 };
   }
   return { application };
-};
-
-const loadInterviewContext = async (application: InstanceType<typeof Application>) => {
-  if (!application.resumeId) {
-    throw Object.assign(new Error('Application has no linked resume.'), { statusCode: 409 });
-  }
-  const [resume, job] = await Promise.all([
-    Resume.findById(application.resumeId),
-    Job.findById(application.job)
-  ]);
-  if (!resume || resume.parsingStatus !== 'COMPLETED') {
-    throw Object.assign(new Error('Resume parsing must complete before interview AI can run.'), { statusCode: 409 });
-  }
-  if (!job) {
-    throw Object.assign(new Error('Associated job was not found.'), { statusCode: 404 });
-  }
-  return {
-    resume,
-    job,
-    jobData: {
-      title: job.title,
-      description: job.description,
-      requirements: job.requirements || '',
-      minExperience: job.minExperience,
-      maxExperience: job.maxExperience,
-      analysis: job.aiAnalysis?.requirements || null
-    }
-  };
 };
 
 export const generateApplicationInterviewGuide = async (
@@ -122,11 +95,27 @@ export const addApplicationInterviewScorecard = async (
     };
     found.application.scorecards.push(scorecard);
     found.application.aiInterviewSummary = null;
+    found.application.aiInterviewSummaryStatus = 'PENDING';
+    found.application.aiInterviewSummaryError = null;
     await found.application.save();
+
+    let summaryGenerated = false;
+    try {
+      await generateAndCacheInterviewSummary(found.application);
+      summaryGenerated = true;
+    } catch (summaryError) {
+      console.error('AI interview summary generation failed after scorecard submission:', summaryError);
+      found.application.aiInterviewSummaryStatus = 'FAILED';
+      found.application.aiInterviewSummaryError = 'The scorecard was saved, but the AI summary could not be generated.';
+      await found.application.save();
+    }
 
     return res.status(201).json({
       scorecard: found.application.scorecards[found.application.scorecards.length - 1],
-      applicationId: found.application._id
+      applicationId: found.application._id,
+      summaryGenerated,
+      summaryError: found.application.aiInterviewSummaryError,
+      summary: found.application.aiInterviewSummary
     });
   } catch (error) {
     return next(error);
@@ -162,26 +151,17 @@ export const generateApplicationInterviewSummary = async (
       });
     }
 
-    const { resume, jobData } = await loadInterviewContext(application);
-    const scorecards = application.scorecards.map((scorecard) => ({
-      stageName: scorecard.stageName,
-      overallRecommendation: scorecard.overallRecommendation,
-      criteriaRatings: scorecard.criteriaRatings,
-      questionResponses: scorecard.questionResponses,
-      overallNotes: scorecard.overallNotes,
-      concernsOrGaps: scorecard.concernsOrGaps
-    }));
-    const summary = await generateInterviewSummaryWithAI({
-      jobData,
-      resumeData: resume.parsedProfile,
-      scorecards
-    });
-
-    application.aiInterviewSummary = {
-      ...summary,
-      generatedAt: new Date()
-    };
+    application.aiInterviewSummaryStatus = 'PENDING';
+    application.aiInterviewSummaryError = null;
     await application.save();
+    try {
+      await generateAndCacheInterviewSummary(application);
+    } catch (error) {
+      application.aiInterviewSummaryStatus = 'FAILED';
+      application.aiInterviewSummaryError = 'The AI summary could not be generated. Try again from the Conduct Interview workspace.';
+      await application.save();
+      return next(error);
+    }
 
     return res.status(200).json({ summary: application.aiInterviewSummary, application });
   } catch (error) {

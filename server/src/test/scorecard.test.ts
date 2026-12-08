@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { Request, Response } from 'express';
@@ -7,8 +7,15 @@ import { Job } from '../models/Job';
 import { Application } from '../models/Application';
 import { Interview } from '../models/Interview';
 import { Scorecard } from '../models/Scorecard';
+import { Resume } from '../models/Resume';
 import { ActivityLog } from '../models/ActivityLog';
 import { submitScorecard } from '../controllers/scorecardController';
+import { generateInterviewSummaryWithAI } from '../services/aiClient';
+
+vi.mock('../services/aiClient', () => ({
+  generateInterviewGuideWithAI: vi.fn(),
+  generateInterviewSummaryWithAI: vi.fn()
+}));
 
 dotenv.config();
 
@@ -20,6 +27,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
   let application1Id: string;
   let application2Id: string;
   let application3Id: string;
+  let resumeId: string;
   let interview1Id: string;
   let interview2Id: string;
   let interview3Id: string;
@@ -66,6 +74,29 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     });
     candidateId = candidate._id.toString();
 
+    const resume = await Resume.create({
+      candidateId: candidate._id,
+      fileUrl: 'https://cloudinary.com/test-resume.pdf',
+      fileHash: 'a'.repeat(64),
+      parsingStatus: 'COMPLETED',
+      parsedProfile: {
+        skills: [{ name: 'TypeScript' }],
+        education: [],
+        experience: [],
+        projects: [],
+        certifications: []
+      }
+    });
+    resumeId = resume._id.toString();
+    vi.mocked(generateInterviewSummaryWithAI).mockResolvedValue({
+      executiveSummary: 'Candidate showed relevant experience during the interview.',
+      keyStrengths: ['Problem solving'],
+      risksAndGaps: [],
+      recommendedDecision: 'hire',
+      decisionRationale: 'The submitted scorecard supports a hire.',
+      generatedAt: new Date().toISOString()
+    });
+
     const job = await Job.create({
       title: 'Senior Software Engineer',
       description: 'Role details',
@@ -85,6 +116,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
       source: 'careers_page',
       stage: 'technical_interview_scheduled',
       resumeUrl: 'https://cloudinary.com/dummy1.pdf',
+      resumeId: resume._id,
       resumeSnapshotAt: new Date(),
       phone: '9876543210',
       country: 'India',
@@ -111,6 +143,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
       source: 'careers_page',
       stage: 'hr_interview_scheduled',
       resumeUrl: 'https://cloudinary.com/dummy2.pdf',
+      resumeId: resume._id,
       resumeSnapshotAt: new Date(),
       phone: '9876543210',
       country: 'India',
@@ -137,6 +170,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
       source: 'careers_page',
       stage: 'hr_interview_scheduled',
       resumeUrl: 'https://cloudinary.com/dummy3.pdf',
+      resumeId: resume._id,
       resumeSnapshotAt: new Date(),
       phone: '9876543210',
       country: 'India',
@@ -163,6 +197,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     await Application.deleteMany({ candidate: candidateId });
     await Interview.deleteMany({ interviewer: adminId });
     await Scorecard.deleteMany({ interviewer: adminId });
+    await Resume.deleteMany({ _id: resumeId });
     await ActivityLog.deleteMany({});
     await mongoose.connection.close();
   });
@@ -204,6 +239,9 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     // Verify application stage transitioned to technical_interview_completed
     const updatedApp = await Application.findById(application1Id);
     expect(updatedApp!.stage).toBe('technical_interview_completed');
+    expect(updatedApp!.scorecards).toHaveLength(1);
+    expect(updatedApp!.aiInterviewSummaryStatus).toBe('COMPLETED');
+    expect(updatedApp!.aiInterviewSummary?.executiveSummary).toContain('relevant experience');
   });
 
   it('2. HR Interview Scorecard (Recommendation: Hire) - Should transition application to offer', async () => {
@@ -284,13 +322,20 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     expect(updatedApp!.rejectionReason).toBe('skills_mismatch');
   });
 
-  it('4. Submit Scorecard (Recruiter) - Should block with 403 Forbidden', async () => {
+  it('4. Allows a recruiter to conduct an assigned interview and drafts the summary', async () => {
+    const recruiterInterview = await Interview.create({
+      application: application1Id,
+      interviewer: adminId,
+      type: 'technical',
+      scheduledAt: new Date(),
+      status: 'scheduled'
+    });
     const req = {
       user: { id: recruiterId, email: 'recruiter@test-scorecard.com', role: 'recruiter', isEmailVerified: true },
-      params: { id: interview1Id },
+      params: { id: recruiterInterview._id.toString() },
       body: {
         recommendation: 'pass',
-        comments: 'Recruiter should be blocked.'
+        comments: 'Recruiter assessment with sufficient evidence.'
       }
     } as unknown as Request;
 
@@ -310,7 +355,9 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
 
     await submitScorecard(req, res, () => {});
 
-    expect(responseStatus).toBe(403);
-    expect(responseData.code).toBe('FORBIDDEN');
+    expect(responseStatus).toBe(201);
+    expect(responseData.summaryGenerated).toBe(true);
+    const updatedApp = await Application.findById(application1Id);
+    expect(updatedApp!.scorecards).toHaveLength(2);
   });
 });

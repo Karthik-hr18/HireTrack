@@ -75,6 +75,8 @@ export interface ApplicationEntity {
   aiMatching?: ApplicationAiMatching;
   interviewGuide?: InterviewGuide | null;
   aiInterviewSummary?: AiInterviewSummary | null;
+  aiInterviewSummaryStatus?: 'PENDING' | 'COMPLETED' | 'FAILED' | null;
+  aiInterviewSummaryError?: string | null;
   linkedinUrl: string;
   githubUrl?: string;
   portfolioUrl?: string;

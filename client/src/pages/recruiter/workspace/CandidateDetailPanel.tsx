@@ -47,6 +47,8 @@ export interface DetailApplication {
   interviewGuide?: InterviewGuide | null;
   scorecards?: ApplicationScorecardEntity[];
   aiInterviewSummary?: AiInterviewSummary | null;
+  aiInterviewSummaryStatus?: 'PENDING' | 'COMPLETED' | 'FAILED' | null;
+  aiInterviewSummaryError?: string | null;
   phone?: string;
   address?: string;
   country?: string;
@@ -557,7 +559,7 @@ const TabContent: React.FC<TabContentProps> = ({
   const { application: app, timeline, interviews, scorecards } = detail;
   const userJson = localStorage.getItem('user');
   const currentUser = userJson ? JSON.parse(userJson) : null;
-  const canConductInterview = currentUser?.role === 'admin' || currentUser?.role === 'interviewer';
+  const canConductInterview = currentUser?.role === 'admin' || currentUser?.role === 'recruiter' || currentUser?.role === 'interviewer';
 
   // Derive active scheduled interview
   const activeInterview = interviews.find((i) => i.status === 'scheduled') ?? null;
@@ -779,7 +781,7 @@ const TabContent: React.FC<TabContentProps> = ({
       return (
         <div className="tab-content tab-content--interviews">
           {(isAdmin || isRecruiter) && (
-            <InterviewGuideSection app={app} onRefresh={onRefresh} />
+            <InterviewGuideSection app={app} />
           )}
           {interviews.length === 0 ? (
             <EmptyState
@@ -852,7 +854,6 @@ const TabContent: React.FC<TabContentProps> = ({
               />
               <AiInterviewSummaryPanel
                 app={app}
-                onRefresh={onRefresh}
               />
             </>
           )}
@@ -1023,39 +1024,8 @@ const cardStyle: React.CSSProperties = {
 
 const InterviewGuideSection: React.FC<{
   app: DetailApplication;
-  onRefresh: () => void;
-}> = ({ app, onRefresh }) => {
-  const token = localStorage.getItem('token');
-  const apiUrl = import.meta.env.VITE_API_URL || '';
-  const [guide, setGuide] = useState<InterviewGuide | null>(app.interviewGuide ?? null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setGuide(app.interviewGuide ?? null);
-  }, [app._id, app.interviewGuide]);
-
-  const generate = async () => {
-    if (!token) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const force = guide ? '?force=true' : '';
-      const response = await fetch(`${apiUrl}/api/applications/${app._id}/interview-guide${force}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Could not generate the interview guide.');
-      setGuide(data.guide as InterviewGuide);
-      onRefresh();
-    } catch (requestError) {
-      setError((requestError as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+}> = ({ app }) => {
+  const guide = app.interviewGuide;
   return (
     <section style={cardStyle} aria-labelledby="interview-guide-title">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
@@ -1065,12 +1035,8 @@ const InterviewGuideSection: React.FC<{
             Tailored questions and grading cues are cached on this application.
           </p>
         </div>
-        <button type="button" className="btn-primary-sm" onClick={generate} disabled={loading}>
-          {loading ? 'Generating…' : guide ? 'Regenerate Guide' : 'Generate Interview Guide'}
-        </button>
       </div>
 
-      {error && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{error}</p>}
       {guide && (
         <>
           {guide.focusAreas.length > 0 && (
@@ -1098,6 +1064,11 @@ const InterviewGuideSection: React.FC<{
             ))}
           </div>
         </>
+      )}
+      {!guide && (
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--gray-text-muted)' }}>
+          The interview guide will appear here after it is generated in the Conduct Interview workspace.
+        </p>
       )}
     </section>
   );
@@ -1270,50 +1241,28 @@ const ApplicationScorecardForm: React.FC<{
 
 const AiInterviewSummaryPanel: React.FC<{
   app: DetailApplication;
-  onRefresh: () => void;
-}> = ({ app, onRefresh }) => {
-  const token = localStorage.getItem('token');
-  const apiUrl = import.meta.env.VITE_API_URL || '';
-  const [summary, setSummary] = useState<AiInterviewSummary | null>(app.aiInterviewSummary ?? null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const scorecardCount = app.scorecards?.length ?? 0;
-
-  useEffect(() => {
-    setSummary(app.aiInterviewSummary ?? null);
-  }, [app._id, app.aiInterviewSummary]);
-
-  const draft = async () => {
-    if (!token) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const force = summary ? '?force=true' : '';
-      const response = await fetch(`${apiUrl}/api/applications/${app._id}/interview-summary${force}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Could not draft the interview summary.');
-      setSummary(data.summary as AiInterviewSummary);
-      onRefresh();
-    } catch (requestError) {
-      setError((requestError as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+}> = ({ app }) => {
+  const summary = app.aiInterviewSummary;
   return (
     <section style={cardStyle} aria-labelledby="ai-interview-summary-title">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <h3 id="ai-interview-summary-title" style={{ margin: 0, fontSize: 16 }}>AI Hiring Summary Draft</h3>
-        <button type="button" className="btn-primary-sm" onClick={draft} disabled={loading || scorecardCount < 1}>
-          {loading ? 'Drafting…' : summary ? 'Regenerate Summary' : 'Draft AI Hiring Summary'}
-        </button>
       </div>
-      {scorecardCount < 1 && <p style={{ color: 'var(--gray-text-muted)', fontSize: 12 }}>Save at least one evaluation scorecard to draft a summary.</p>}
-      {error && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{error}</p>}
+      {!summary && app.aiInterviewSummaryStatus === 'FAILED' && (
+        <p role="status" style={{ color: 'var(--error)', fontSize: 13 }}>
+          {app.aiInterviewSummaryError || 'The AI summary could not be generated. Retry from the Conduct Interview workspace.'}
+        </p>
+      )}
+      {!summary && app.aiInterviewSummaryStatus === 'PENDING' && (
+        <p role="status" style={{ color: 'var(--gray-text-muted)', fontSize: 12 }}>
+          AI hiring summary generation is in progress.
+        </p>
+      )}
+      {!summary && !app.aiInterviewSummaryStatus && (
+        <p style={{ color: 'var(--gray-text-muted)', fontSize: 12 }}>
+          The summary will appear here after an interview scorecard is submitted.
+        </p>
+      )}
       {summary && (
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
           <p style={{ margin: 0 }}><strong>Executive summary:</strong> {summary.executiveSummary}</p>
