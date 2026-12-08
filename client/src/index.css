@@ -2728,6 +2728,17 @@ input:focus, select:focus, textarea:focus {
 .interview-summary__generate {
   flex: 0 0 auto;
   white-space: nowrap;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.interview-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  transition: border-color 150ms ease;
 }
 
 .interview-summary__header {
@@ -2735,11 +2746,281 @@ input:focus, select:focus, textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.interview-summary__heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.interview-summary__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-default);
+  background-color: var(--accent-glow);
+  color: var(--accent);
+}
+
+.interview-summary__title-copy {
+  min-width: 0;
+}
+
+.interview-summary__title-copy h3 {
+  margin: 0;
+  color: var(--gray-text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.interview-summary__title-copy p {
+  margin: 2px 0 0;
+  color: var(--gray-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.interview-summary__badge {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid rgba(79, 70, 229, 0.18);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-glow);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.interview-summary__content {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.interview-summary__verdict {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--gray-border);
+  border-radius: var(--radius-default);
+  background-color: var(--gray-bg);
+}
+
+.interview-summary__verdict--hire {
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.2);
+  background-color: rgba(16, 185, 129, 0.08);
+}
+
+.interview-summary__verdict--hold {
+  color: #92400e;
+  border-color: #fde68a;
+  background-color: #fffbeb;
+}
+
+.interview-summary__verdict--no-hire {
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.2);
+  background-color: rgba(239, 68, 68, 0.08);
+}
+
+.interview-summary__verdict--neutral {
+  color: var(--gray-text-primary);
+}
+
+.interview-summary__verdict-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+}
+
+.interview-summary__eyebrow {
+  margin: 0;
+  color: var(--gray-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.interview-summary__verdict-label {
+  margin: 2px 0 0;
+  color: currentColor;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.interview-summary__section {
+  min-width: 0;
+}
+
+.interview-summary__body {
+  max-width: 70ch;
+  margin: 6px 0 0;
+  color: var(--gray-text-primary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.interview-summary__insights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+
+.interview-summary__insight-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--gray-border);
+  border-radius: var(--radius-default);
+}
+
+.interview-summary__insight-card--strengths {
+  border-color: rgba(16, 185, 129, 0.2);
+  background-color: rgba(16, 185, 129, 0.05);
+  color: #047857;
+}
+
+.interview-summary__insight-card--risks {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+  color: #92400e;
+}
+
+.interview-summary__insight-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.interview-summary__insight-heading h4 {
+  min-width: 0;
+  margin: 0;
+  color: currentColor;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.interview-summary__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 24px;
+  min-height: 24px;
+  margin-left: auto;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  background-color: var(--gray-surface);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.interview-summary__list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.interview-summary__list li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  color: var(--gray-text-primary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.interview-summary__list li svg {
+  margin-top: 2px;
+  color: currentColor;
+}
+
+.interview-summary__insight-card--strengths .interview-summary__list li svg {
+  color: #047857;
+}
+
+.interview-summary__insight-card--risks .interview-summary__list li svg {
+  color: #92400e;
+}
+
+.interview-summary__rationale {
+  margin: 6px 0 0;
+  padding: 14px 16px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-default);
+  background-color: var(--gray-bg);
+  color: var(--gray-text-primary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.interview-summary__footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--gray-border);
+  color: var(--gray-text-muted);
+}
+
+.interview-summary__footer svg {
+  flex: 0 0 16px;
+  margin-top: 1px;
+}
+
+.interview-summary__footer p {
+  margin: 0;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.interview-summary__error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: var(--radius-default);
+  background-color: rgba(239, 68, 68, 0.08);
+  color: #dc2626;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .interview-workspace__empty,
 .interview-summary__empty {
-  margin: 14px 0 0;
+  margin: 0;
   padding: 12px 14px;
   border: 1px dashed var(--gray-border);
   border-radius: var(--radius-default);
@@ -2747,6 +3028,71 @@ input:focus, select:focus, textarea:focus {
   color: var(--gray-text-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.interview-summary__empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.interview-summary__empty svg {
+  flex: 0 0 18px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.interview-summary__empty p {
+  margin: 0;
+  color: var(--gray-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.interview-summary__skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+.interview-summary__skeleton-line,
+.interview-summary__skeleton-label {
+  display: block;
+  width: 62%;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background-color: var(--gray-border);
+}
+
+.interview-summary__skeleton-label {
+  width: 24%;
+  height: 10px;
+}
+
+.interview-summary__skeleton-line--verdict {
+  width: 100%;
+  height: 68px;
+  border-radius: var(--radius-default);
+}
+
+.interview-summary__skeleton-line--wide {
+  width: 92%;
+}
+
+.interview-summary__skeleton-line--medium {
+  width: 74%;
+}
+
+.interview-summary__skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.interview-summary__skeleton-grid span {
+  height: 116px;
+  border: 1px solid var(--gray-border);
+  border-radius: var(--radius-default);
+  background-color: var(--gray-bg);
 }
 
 .interview-summary__scorecard {
@@ -2786,7 +3132,19 @@ input:focus, select:focus, textarea:focus {
 
   .interview-summary__header {
     align-items: flex-start;
-    flex-direction: column;
+  }
+
+  .interview-summary__heading {
+    flex: 1 1 100%;
+  }
+
+  .interview-summary__badge {
+    margin-left: 44px;
+  }
+
+  .interview-summary__insights,
+  .interview-summary__skeleton-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .interview-workspace__guide-action {

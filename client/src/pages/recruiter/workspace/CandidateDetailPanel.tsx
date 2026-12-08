@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  HelpCircle,
+  Info,
+  Sparkles,
+  XCircle
+} from 'lucide-react';
 import { StageBadge } from '../../../components/ui/StageBadge';
 import { SkeletonLoader } from '../../../components/ui/SkeletonLoader';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -997,12 +1007,40 @@ const RECOMMENDATIONS: Array<{ value: ScorecardRecommendation; label: string }> 
   { value: 'strong_no_hire', label: 'Strong No Hire' }
 ];
 
+type RecommendationTone = 'hire' | 'hold' | 'no-hire' | 'neutral';
+
+const getRecommendationPresentation = (value: string): {
+  label: string;
+  tone: RecommendationTone;
+} => {
+  const normalized = value.toLowerCase().replace(/[_-]/g, ' ').trim();
+  const label = RECOMMENDATIONS.find((item) => item.value === value)?.label
+    ?? normalized.replace(/\b\w/g, (letter) => letter.toUpperCase())
+    ?? 'Unknown';
+
+  if (normalized === 'hire' || normalized === 'strong hire') {
+    return { label, tone: 'hire' };
+  }
+  if (normalized === 'hold' || normalized === 'maybe') {
+    return { label, tone: 'hold' };
+  }
+  if (normalized === 'no hire' || normalized === 'strong no hire') {
+    return { label, tone: 'no-hire' };
+  }
+  return { label: label || 'Unknown', tone: 'neutral' };
+};
+
 const cardStyle: React.CSSProperties = {
   marginBottom: 16,
   padding: 18,
   border: '1px solid var(--gray-border)',
   borderRadius: 12,
   background: '#fff'
+};
+
+const summaryCardStyle: React.CSSProperties = {
+  ...cardStyle,
+  padding: 24
 };
 
 const InterviewGuideSection: React.FC<{
@@ -1067,6 +1105,24 @@ const AiInterviewSummaryPanel: React.FC<{
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scorecardCount = app.scorecards?.length ?? 0;
+  const isSummaryLoading = !summary && (
+    generating || app.aiInterviewSummaryStatus === 'PENDING'
+  );
+  const recommendation = summary
+    ? getRecommendationPresentation(summary.recommendedDecision)
+    : null;
+  const executiveSummary = typeof summary?.executiveSummary === 'string'
+    ? summary.executiveSummary.trim()
+    : '';
+  const strengths = Array.isArray(summary?.keyStrengths)
+    ? summary.keyStrengths.filter((item) => typeof item === 'string' && item.trim())
+    : [];
+  const risks = Array.isArray(summary?.risksAndGaps)
+    ? summary.risksAndGaps.filter((item) => typeof item === 'string' && item.trim())
+    : [];
+  const rationale = typeof summary?.decisionRationale === 'string'
+    ? summary.decisionRationale.trim()
+    : '';
 
   useEffect(() => {
     setSummary(app.aiInterviewSummary ?? null);
@@ -1093,45 +1149,129 @@ const AiInterviewSummaryPanel: React.FC<{
   };
 
   return (
-    <section className="interview-summary" style={cardStyle} aria-labelledby="ai-interview-summary-title">
+    <section className="interview-summary" style={summaryCardStyle} aria-labelledby="ai-interview-summary-title">
       <div className="interview-summary__header">
-        <h3 id="ai-interview-summary-title" style={{ margin: 0, fontSize: 16 }}>AI Hiring Summary Draft</h3>
+        <div className="interview-summary__heading">
+          <span className="interview-summary__icon" aria-hidden="true">
+            <Sparkles size={16} />
+          </span>
+          <div className="interview-summary__title-copy">
+            <h3 id="ai-interview-summary-title">AI Hiring Summary Draft</h3>
+            <p>Generated from interview scorecards</p>
+          </div>
+        </div>
+        <span className="interview-summary__badge">AI-generated draft</span>
         {!summary && scorecardCount > 0 && app.aiInterviewSummaryStatus !== 'PENDING' && (
           <button type="button" className="api-btn interview-summary__generate" onClick={generate} disabled={generating}>
             {generating ? 'Drafting summary…' : 'Generate AI summary'}
           </button>
         )}
       </div>
-      {error && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{error}</p>}
+      {error && <p className="interview-summary__error" role="alert">{error}</p>}
       {!summary && app.aiInterviewSummaryStatus === 'FAILED' && (
-        <p role="status" style={{ color: 'var(--error)', fontSize: 13 }}>
+        <p className="interview-summary__error" role="alert">
           {app.aiInterviewSummaryError || 'The AI summary could not be generated. Select Generate AI summary to retry.'}
         </p>
       )}
-      {!summary && app.aiInterviewSummaryStatus === 'PENDING' && (
-        <p role="status" style={{ color: 'var(--gray-text-muted)', fontSize: 12 }}>
-          AI hiring summary generation is in progress.
-        </p>
+      {isSummaryLoading && (
+        <div className="interview-summary__skeleton" role="status" aria-label="Generating AI hiring summary" aria-busy="true">
+          <span className="interview-summary__skeleton-line interview-summary__skeleton-line--verdict" />
+          <span className="interview-summary__skeleton-label" />
+          <span className="interview-summary__skeleton-line" />
+          <span className="interview-summary__skeleton-line interview-summary__skeleton-line--wide" />
+          <span className="interview-summary__skeleton-line interview-summary__skeleton-line--medium" />
+          <div className="interview-summary__skeleton-grid" aria-hidden="true">
+            <span />
+            <span />
+          </div>
+          <span className="interview-summary__skeleton-line interview-summary__skeleton-line--medium" />
+        </div>
       )}
-      {!summary && scorecardCount === 0 && (
+      {!summary && !isSummaryLoading && scorecardCount === 0 && (
+        <div className="interview-summary__empty">
+          <Sparkles size={18} aria-hidden="true" />
+          <p>The AI draft will appear here after an interviewer submits a scorecard.</p>
+        </div>
+      )}
+      {!summary && !isSummaryLoading && scorecardCount > 0 && app.aiInterviewSummaryStatus !== 'FAILED' && (
         <p className="interview-summary__empty">
-          The AI draft will be available here after an interviewer submits a scorecard.
+          Generate a draft from the saved interview scorecards.
         </p>
       )}
       {summary && (
-        <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-          <p style={{ margin: 0 }}><strong>Executive summary:</strong> {summary.executiveSummary}</p>
-          <div>
-            <strong style={{ fontSize: 13 }}>Key strengths</strong>
-            <ul>{summary.keyStrengths.map((strength, index) => <li key={`${strength}-${index}`}>{strength}</li>)}</ul>
-          </div>
-          <div>
-            <strong style={{ fontSize: 13 }}>Risks and gaps</strong>
-            <ul>{summary.risksAndGaps.map((risk, index) => <li key={`${risk}-${index}`}>{risk}</li>)}</ul>
-          </div>
-          <p style={{ margin: 0 }}><strong>Draft recommendation:</strong> {RECOMMENDATIONS.find((item) => item.value === summary.recommendedDecision)?.label}</p>
-          <p style={{ margin: 0 }}><strong>Rationale:</strong> {summary.decisionRationale}</p>
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--gray-text-muted)' }}>AI-generated draft for recruiter review; not an automated hiring decision.</p>
+        <div className="interview-summary__content">
+          {recommendation && (
+            <section className={`interview-summary__verdict interview-summary__verdict--${recommendation.tone}`} aria-labelledby="interview-summary-verdict-label">
+              <span className="interview-summary__verdict-icon" aria-hidden="true">
+                {recommendation.tone === 'hire' && <CheckCircle2 size={20} />}
+                {recommendation.tone === 'hold' && <AlertTriangle size={20} />}
+                {recommendation.tone === 'no-hire' && <XCircle size={20} />}
+                {recommendation.tone === 'neutral' && <HelpCircle size={20} />}
+              </span>
+              <div>
+                <h4 id="interview-summary-verdict-label" className="interview-summary__eyebrow">Draft recommendation</h4>
+                <p className="interview-summary__verdict-label">{recommendation.label}</p>
+              </div>
+            </section>
+          )}
+
+          {executiveSummary && (
+            <section className="interview-summary__section" aria-labelledby="interview-summary-executive-title">
+              <h4 id="interview-summary-executive-title" className="interview-summary__eyebrow">Executive summary</h4>
+              <p className="interview-summary__body">{executiveSummary}</p>
+            </section>
+          )}
+
+          {(strengths.length > 0 || risks.length > 0) && (
+            <div className="interview-summary__insights">
+              {strengths.length > 0 && (
+                <section className="interview-summary__insight-card interview-summary__insight-card--strengths" aria-labelledby="interview-summary-strengths-title">
+                  <div className="interview-summary__insight-heading">
+                    <CheckCircle2 size={18} aria-hidden="true" />
+                    <h4 id="interview-summary-strengths-title">Key strengths</h4>
+                    <span className="interview-summary__count" aria-label={`${strengths.length} strengths`}>{strengths.length}</span>
+                  </div>
+                  <ul className="interview-summary__list">
+                    {strengths.map((strength, index) => (
+                      <li key={`${strength}-${index}`}>
+                        <Check size={16} aria-hidden="true" />
+                        <span>{strength}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {risks.length > 0 && (
+                <section className="interview-summary__insight-card interview-summary__insight-card--risks" aria-labelledby="interview-summary-risks-title">
+                  <div className="interview-summary__insight-heading">
+                    <AlertTriangle size={18} aria-hidden="true" />
+                    <h4 id="interview-summary-risks-title">Risks and gaps</h4>
+                    <span className="interview-summary__count" aria-label={`${risks.length} risks and gaps`}>{risks.length}</span>
+                  </div>
+                  <ul className="interview-summary__list">
+                    {risks.map((risk, index) => (
+                      <li key={`${risk}-${index}`}>
+                        <AlertCircle size={16} aria-hidden="true" />
+                        <span>{risk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+
+          {rationale && (
+            <section className="interview-summary__section" aria-labelledby="interview-summary-rationale-title">
+              <h4 id="interview-summary-rationale-title" className="interview-summary__eyebrow">Rationale</h4>
+              <p className="interview-summary__rationale">{rationale}</p>
+            </section>
+          )}
+
+          <footer className="interview-summary__footer">
+            <Info size={16} aria-hidden="true" />
+            <p>AI-generated draft for recruiter review; not an automated hiring decision.</p>
+          </footer>
         </div>
       )}
     </section>
