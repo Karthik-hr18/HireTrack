@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
   HelpCircle,
   Info,
   Sparkles,
@@ -800,46 +801,43 @@ const TabContent: React.FC<TabContentProps> = ({
               description="When a Technical or HR interview is scheduled, it will appear here."
             />
           ) : (
-            <div className="interviews-list">
+            <div className="pipeline-interviews-list">
               {interviews.map((iv) => (
-                <div key={iv._id} className="interview-card" style={{ borderLeft: `4px solid ${iv.type === 'technical' ? '#4f46e5' : '#10b981'}`, borderRadius: 12, padding: 16, backgroundColor: '#ffffff', border: '1px solid var(--gray-border)', marginBottom: 12 }}>
-                  <div className="interview-card__header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span className="interview-card__type" style={{ fontSize: 13, fontWeight: 700, color: iv.type === 'technical' ? 'var(--accent)' : '#059669' }}>
+                <article key={iv._id} className={`pipeline-interview-card pipeline-interview-card--${iv.type}`}>
+                  <header className="pipeline-interview-card__header">
+                    <span className="pipeline-interview-card__type">
                       {iv.type === 'technical' ? 'Technical Interview Round' : 'HR Culture Round'}
                     </span>
-                    <span className={`interview-card__status interview-card__status--${iv.status}`} style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', padding: '2px 8px', borderRadius: 99, backgroundColor: iv.status === 'scheduled' ? 'rgba(79, 70, 229, 0.1)' : 'rgba(16, 185, 129, 0.1)', color: iv.status === 'scheduled' ? 'var(--accent)' : '#059669' }}>
+                    <span className={`pipeline-interview-card__status pipeline-interview-card__status--${iv.status}`}>
                       {iv.status}
                     </span>
-                  </div>
-
-                  <div className="interview-card__detail" style={{ fontSize: 13, color: 'var(--gray-text-primary)', marginBottom: 4 }}>
-                    Assigned Interviewer: <strong>{iv.interviewer?.name ?? 'Admin Panel'}</strong>
-                  </div>
-                  <div className="interview-card__detail" style={{ fontSize: 13, color: 'var(--gray-text-muted)', marginBottom: 12 }}>
-                    Scheduled Time: <strong>
-                      {new Date(iv.scheduledAt).toLocaleString(undefined, {
+                  </header>
+                  <dl className="pipeline-interview-card__details">
+                    <div><dt>Interviewer</dt><dd>{iv.interviewer?.name ?? 'Admin Panel'}</dd></div>
+                    <div>
+                      <dt>Scheduled</dt>
+                      <dd>{new Date(iv.scheduledAt).toLocaleString(undefined, {
                         month: 'short', day: 'numeric', year: 'numeric',
                         hour: '2-digit', minute: '2-digit',
-                      })}
-                    </strong>
-                  </div>
+                      })}</dd>
+                    </div>
+                  </dl>
 
                   {iv.status === 'scheduled' && (
                     canConductInterview ? (
                       <Link
                         to={`/admin/interviews/${iv._id}/conduct`}
-                        className="api-btn"
-                        style={{ textDecoration: 'none', gap: 6 }}
+                        className="api-btn pipeline-interview-card__action"
                       >
                         Conduct {iv.type === 'technical' ? 'Technical' : 'HR'} Interview &rarr;
                       </Link>
                     ) : (
-                      <span className="badge badge-hired" style={{ fontSize: 11, padding: '4px 10px' }}>
+                      <span className="badge badge-hired pipeline-interview-card__waiting">
                         Interview Scheduled
                       </span>
                     )
                   )}
-                </div>
+                </article>
               ))}
             </div>
           )}
@@ -862,31 +860,30 @@ const TabContent: React.FC<TabContentProps> = ({
           )}
           {/* Conduct Interview CTA for scheduled interviews */}
           {activeInterview && (
-            <div style={{ padding: 16, backgroundColor: 'rgba(79, 70, 229, 0.06)', borderRadius: 14, border: '1px solid rgba(79, 70, 229, 0.18)', marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-text-primary)' }}>
+            <section className="pipeline-scorecards__scheduled-cta">
+              <div className="pipeline-scorecards__scheduled-copy">
+                <h3>
                   {activeInterview.type === 'technical' ? 'Technical Interview Scheduled' : 'HR Interview Scheduled'}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--gray-text-muted)' }}>
+                </h3>
+                <p>
                   {canConductInterview 
                     ? 'Evaluators can conduct the live evaluation and submit the scorecard on the dedicated workspace.'
                     : 'Awaiting assigned interviewer evaluation and scorecard submission.'}
-                </div>
+                </p>
               </div>
               {canConductInterview ? (
                 <Link 
                   to={`/admin/interviews/${activeInterview._id}/conduct`}
-                  className="api-btn"
-                  style={{ textDecoration: 'none', gap: 6, whiteSpace: 'nowrap' }}
+                  className="api-btn pipeline-scorecards__scheduled-action"
                 >
                   Conduct Interview &rarr;
                 </Link>
               ) : (
-                <span className="badge badge-hired" style={{ fontSize: 12, padding: '6px 12px' }}>
+                <span className="badge badge-hired pipeline-scorecards__scheduled-status">
                   Awaiting Scorecard
                 </span>
               )}
-            </div>
+            </section>
           )}
 
           {/* Chronological list of submitted scorecards */}
@@ -932,50 +929,50 @@ const TabContent: React.FC<TabContentProps> = ({
                     </div>
 
                     {/* Detailed Ratings Breakdown for Technical & HR Scorecards */}
-                    <div className="scorecard-card__ratings" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, padding: 12, backgroundColor: 'var(--gray-surface)', borderRadius: 8, border: '1px solid var(--gray-border)' }}>
+                    <div className="scorecard-card__ratings">
                       {sc.ratings && typeof sc.ratings === 'object' && Object.keys(sc.ratings).length > 0 && (
                         Object.entries(sc.ratings).map(([key, val]) => (
-                          <div key={key} className="scorecard-card__rating-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ textTransform: 'capitalize', fontWeight: 600 }}>{key.replace(/_/g, ' ')} Score</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div key={key} className="scorecard-card__rating-row">
+                            <span className="scorecard-card__rating-label">{key.replace(/_/g, ' ')} Score</span>
+                            <div className="scorecard-card__rating-value-group">
                               <StarRating value={Number(val) || 0} />
-                              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-text-primary)' }}>{Number(val) || 0}/5</span>
+                              <span className="scorecard-card__rating-value">{Number(val) || 0}/5</span>
                             </div>
                           </div>
                         ))
                       )}
 
                       {sc.communication !== undefined && sc.communication !== null && (
-                        <div className="scorecard-card__rating-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontWeight: 600 }}>Communication & Soft Skills</span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className="scorecard-card__rating-row">
+                          <span className="scorecard-card__rating-label">Communication & Soft Skills</span>
+                          <div className="scorecard-card__rating-value-group">
                             <StarRating value={sc.communication} />
-                            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-text-primary)' }}>{sc.communication}/5</span>
+                            <span className="scorecard-card__rating-value">{sc.communication}/5</span>
                           </div>
                         </div>
                       )}
 
                       {sc.cultureFit !== undefined && sc.cultureFit !== null && (
-                        <div className="scorecard-card__rating-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontWeight: 600 }}>Culture & Team Fit</span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className="scorecard-card__rating-row">
+                          <span className="scorecard-card__rating-label">Culture & Team Fit</span>
+                          <div className="scorecard-card__rating-value-group">
                             <StarRating value={sc.cultureFit} />
-                            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-text-primary)' }}>{sc.cultureFit}/5</span>
+                            <span className="scorecard-card__rating-value">{sc.cultureFit}/5</span>
                           </div>
                         </div>
                       )}
 
                       {sc.salaryExpectation && (
-                        <div className="scorecard-card__rating-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontWeight: 600 }}>Expected Salary</span>
-                          <span style={{ fontWeight: 700, color: 'var(--accent)' }}>₹{sc.salaryExpectation.toLocaleString()}</span>
+                        <div className="scorecard-card__rating-row">
+                          <span className="scorecard-card__rating-label">Expected Salary</span>
+                          <span className="scorecard-card__salary-value">₹{sc.salaryExpectation.toLocaleString()}</span>
                         </div>
                       )}
 
                       {sc.salaryOffered && (
-                        <div className="scorecard-card__rating-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontWeight: 600 }}>Offered Package</span>
-                          <span style={{ fontWeight: 700, color: 'var(--success)' }}>₹{sc.salaryOffered.toLocaleString()}</span>
+                        <div className="scorecard-card__rating-row">
+                          <span className="scorecard-card__rating-label">Offered Package</span>
+                          <span className="scorecard-card__salary-value">₹{sc.salaryOffered.toLocaleString()}</span>
                         </div>
                       )}
                     </div>
@@ -1048,48 +1045,70 @@ const InterviewGuideSection: React.FC<{
 }> = ({ app }) => {
   const guide = app.interviewGuide;
   return (
-    <section style={cardStyle} aria-labelledby="interview-guide-title">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-        <div>
-          <h3 id="interview-guide-title" style={{ margin: 0, fontSize: 16 }}>AI Interview Guide</h3>
-          <p style={{ margin: '4px 0 0', color: 'var(--gray-text-muted)', fontSize: 12 }}>
-            Tailored questions and grading cues are cached on this application.
-          </p>
+    <section className="pipeline-interview-guide" aria-labelledby="interview-guide-title">
+      <header className="pipeline-interview-guide__header">
+        <span className="pipeline-interview-guide__icon" aria-hidden="true">
+          <Sparkles size={16} />
+        </span>
+        <div className="pipeline-interview-guide__heading">
+          <h3 id="interview-guide-title">AI Interview Guide</h3>
+          <p>Tailored questions and grading cues from the Conduct Interview workspace.</p>
         </div>
-      </div>
+        <span className="pipeline-interview-guide__badge">AI guide</span>
+      </header>
 
-      {guide && (
-        <>
+      {guide ? (
+        <div className="pipeline-interview-guide__content">
           {guide.focusAreas.length > 0 && (
-            <p style={{ fontSize: 13 }}><strong>Focus areas:</strong> {guide.focusAreas.join(' · ')}</p>
+            <section className="pipeline-interview-guide__focus" aria-label="Interview focus areas">
+              <h4>Focus areas</h4>
+              <div className="pipeline-interview-guide__chips">
+                {guide.focusAreas.map((area) => <span key={area}>{area}</span>)}
+              </div>
+            </section>
           )}
-          <div style={{ display: 'grid', gap: 10 }}>
-            {guide.questions.map((question, index) => (
-              <article key={question.id} style={{ padding: 14, borderRadius: 9, background: 'var(--gray-surface)', border: '1px solid var(--gray-border)' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 5 }}>
-                  {index + 1}. {question.competency}
-                </div>
-                <p style={{ margin: '0 0 8px', fontWeight: 600, fontSize: 14 }}>{question.question}</p>
-                <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--gray-text-muted)' }}>
-                  <strong>Why this question:</strong> {question.targetReason}
-                </p>
-                <details>
-                  <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Show 1 / 3 / 5 rubric cues</summary>
-                  <div style={{ display: 'grid', gap: 6, marginTop: 10, fontSize: 12 }}>
-                    <p style={{ margin: 0 }}><strong>1 · Weak:</strong> {question.rubricCues.weak_1}</p>
-                    <p style={{ margin: 0 }}><strong>3 · Meets bar:</strong> {question.rubricCues.meetsBar_3}</p>
-                    <p style={{ margin: 0 }}><strong>5 · Exceptional:</strong> {question.rubricCues.exceptional_5}</p>
+          {guide.questions.length > 0 ? (
+            <div className="pipeline-interview-guide__questions">
+              {guide.questions.map((question, index) => (
+                <article key={question.id} className="pipeline-interview-guide__question">
+                  <div className="pipeline-interview-guide__question-meta">
+                    <span className="pipeline-interview-guide__competency">{question.competency}</span>
+                    <span>Question {index + 1}</span>
                   </div>
-                </details>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
-      {!guide && (
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--gray-text-muted)' }}>
-          The interview guide will appear here after it is generated in the Conduct Interview workspace.
-        </p>
+                  <details open={index === 0}>
+                    <summary>
+                      <span>{question.question}</span>
+                      <ChevronDown size={16} className="pipeline-interview-guide__chevron" aria-hidden="true" />
+                    </summary>
+                    <div className="pipeline-interview-guide__question-body">
+                      <p className="pipeline-interview-guide__reason">
+                        <Info size={15} aria-hidden="true" />
+                        <span><strong>Why this question</strong> {question.targetReason}</span>
+                      </p>
+                      <details className="pipeline-interview-guide__rubric">
+                        <summary>
+                          <span>Show 1 / 3 / 5 rubric cues</span>
+                          <ChevronDown size={15} aria-hidden="true" />
+                        </summary>
+                        <div className="pipeline-interview-guide__rubric-grid">
+                          <div><h5>1 · Weak</h5><p>{question.rubricCues.weak_1}</p></div>
+                          <div><h5>3 · Meets bar</h5><p>{question.rubricCues.meetsBar_3}</p></div>
+                          <div><h5>5 · Exceptional</h5><p>{question.rubricCues.exceptional_5}</p></div>
+                        </div>
+                      </details>
+                    </div>
+                  </details>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="pipeline-interview-guide__empty">No tailored questions are available for this guide.</p>
+          )}
+        </div>
+      ) : (
+        <div className="pipeline-interview-guide__empty">
+          <p>The interview guide will appear here after it is generated in the Conduct Interview workspace.</p>
+        </div>
       )}
     </section>
   );
@@ -1279,27 +1298,62 @@ const AiInterviewSummaryPanel: React.FC<{
 };
 
 const EmbeddedScorecardList: React.FC<{ scorecards: ApplicationScorecardEntity[] }> = ({ scorecards }) => (
-  <section style={cardStyle} aria-labelledby="saved-application-scorecards">
-    <h3 id="saved-application-scorecards" style={{ margin: '0 0 12px', fontSize: 16 }}>Saved Evaluations</h3>
-    <div style={{ display: 'grid', gap: 10 }}>
+  <section className="pipeline-scorecards" aria-labelledby="saved-application-scorecards">
+    <header className="pipeline-scorecards__header">
+      <div>
+        <h3 id="saved-application-scorecards">Saved evaluations</h3>
+        <p>Interview feedback and competency evidence submitted by the team.</p>
+      </div>
+      <span className="pipeline-scorecards__count">{scorecards.length}</span>
+    </header>
+    <div className="pipeline-scorecards__list">
       {scorecards.map((scorecard, index) => (
-        <article key={scorecard._id ?? `${scorecard.stageName}-${index}`} className="interview-summary__scorecard">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <strong>{scorecard.stageName}</strong>
-            <span className="interview-summary__recommendation">{RECOMMENDATIONS.find((item) => item.value === scorecard.overallRecommendation)?.label}</span>
-          </div>
-          <p style={{ fontSize: 12 }}>{scorecard.overallNotes}</p>
-          {scorecard.criteriaRatings.map((rating) => (
-            <p key={rating.criterion} style={{ fontSize: 12, margin: '5px 0' }}>
-              <strong>{rating.criterion}:</strong> {rating.score}/5{rating.evidenceNote ? ` — ${rating.evidenceNote}` : ''}
-            </p>
-          ))}
-          {scorecard.questionResponses.map((rating) => (
-            <p key={rating.questionId} style={{ fontSize: 12, margin: '5px 0' }}>
-              <strong>Question response:</strong> {rating.score}/5{rating.answerNote ? ` — ${rating.answerNote}` : ''}
-            </p>
-          ))}
-          {scorecard.concernsOrGaps && <p style={{ fontSize: 12 }}><strong>Concerns/gaps:</strong> {scorecard.concernsOrGaps}</p>}
+        <article key={scorecard._id ?? `${scorecard.stageName}-${index}`} className="pipeline-scorecard">
+          <header className="pipeline-scorecard__header">
+            <h4>{scorecard.stageName}</h4>
+            <span className="interview-summary__recommendation">
+              {RECOMMENDATIONS.find((item) => item.value === scorecard.overallRecommendation)?.label}
+            </span>
+          </header>
+          <p className="pipeline-scorecard__notes">
+            {scorecard.overallNotes || 'No overall feedback notes were provided.'}
+          </p>
+          {scorecard.criteriaRatings.length > 0 && (
+            <section className="pipeline-scorecard__section" aria-label="Competency ratings">
+              <h5>Competency ratings</h5>
+              <div className="pipeline-scorecard__ratings">
+                {scorecard.criteriaRatings.map((rating) => (
+                  <div key={rating.criterion} className="pipeline-scorecard__rating">
+                    <div className="pipeline-scorecard__rating-heading">
+                      <span>{rating.criterion}</span>
+                      <strong>{rating.score}<span>/5</span></strong>
+                    </div>
+                    {rating.evidenceNote && <p>{rating.evidenceNote}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {scorecard.questionResponses.length > 0 && (
+            <section className="pipeline-scorecard__section" aria-label="Interview question responses">
+              <h5>Question responses</h5>
+              <div className="pipeline-scorecard__responses">
+                {scorecard.questionResponses.map((response) => (
+                  <div key={response.questionId}>
+                    <span>Question rating</span>
+                    <strong>{response.score}/5</strong>
+                    {response.answerNote && <p>{response.answerNote}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {scorecard.concernsOrGaps && (
+            <div className="pipeline-scorecard__concerns">
+              <h5>Concerns or gaps</h5>
+              <p>{scorecard.concernsOrGaps}</p>
+            </div>
+          )}
         </article>
       ))}
     </div>
