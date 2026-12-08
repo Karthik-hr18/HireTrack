@@ -305,24 +305,19 @@ export const ConductInterviewPage: React.FC = () => {
           </div>
         </header>
         <main className="conduct-page__main">
+          <div className="conduct-profile-skeleton">
+            <div className="conduct-skeleton conduct-skeleton--avatar" />
+            <div className="conduct-skeleton conduct-skeleton--line" />
+            <div className="conduct-skeleton conduct-skeleton--button" />
+          </div>
           <div className="conduct-layout">
-            <aside className="conduct-sidebar">
-              <div className="conduct-skeleton-card">
-                <div className="conduct-skeleton conduct-skeleton--avatar" />
-                <div className="conduct-skeleton conduct-skeleton--line" />
-                <div className="conduct-skeleton conduct-skeleton--line" />
-                <div className="conduct-skeleton conduct-skeleton--button" />
+            {[1, 2].map((step) => (
+              <div className="conduct-skeleton-card" key={step}>
+                  <div className="conduct-skeleton conduct-skeleton--line" />
+                  <div className="conduct-skeleton conduct-skeleton--line" />
+                  <div className="conduct-skeleton conduct-skeleton--line" />
               </div>
-            </aside>
-            <div className="conduct-form">
-              {[1, 2, 3].map((step) => (
-                <div className="conduct-skeleton-card" key={step}>
-                  <div className="conduct-skeleton conduct-skeleton--line" />
-                  <div className="conduct-skeleton conduct-skeleton--line" />
-                  <div className="conduct-skeleton conduct-skeleton--line" />
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
         </main>
       </div>
@@ -498,6 +493,9 @@ export const ConductInterviewPage: React.FC = () => {
               <h1>
                 Conduct Evaluation — {candidate?.name || 'Candidate Profile'}
               </h1>
+              <p className="conduct-header__position">
+                Applied for {job?.title || 'Position not specified'}
+              </p>
             </div>
           </div>
 
@@ -514,89 +512,81 @@ export const ConductInterviewPage: React.FC = () => {
 
       {/* ── MAIN WORKSPACE CONTENT ─────────────────────────────────────────── */}
       <main className="conduct-page__main">
+        <section className="conduct-profile" aria-label="Candidate profile">
+          <div className="conduct-candidate__identity">
+            <div className="conduct-candidate__avatar" aria-hidden="true">
+              {candidate?.name ? candidate.name.charAt(0).toUpperCase() : 'C'}
+            </div>
+            <div className="conduct-profile__identity-copy">
+              <h2 className="conduct-candidate__name">{candidate?.name || 'Candidate Name'}</h2>
+              <p className="conduct-candidate__email" title={candidate?.email}>{candidate?.email || 'Email not provided'}</p>
+            </div>
+          </div>
 
-        <div className="conduct-layout">
-          
-          {/* ── LEFT COLUMN: CANDIDATE SUMMARY & INTEL ───────────────────── */}
-          <aside className="conduct-sidebar">
-            
-            {/* Candidate Identity Card */}
-            <section className="conduct-candidate-card">
-              <div className="conduct-candidate__identity">
-                <div className="conduct-candidate__avatar" aria-hidden="true">
-                  {candidate?.name ? candidate.name.charAt(0).toUpperCase() : 'C'}
-                </div>
-                <div>
-                  <h2 className="conduct-candidate__name">
-                    {candidate?.name || 'Candidate Name'}
-                  </h2>
-                  <p className="conduct-candidate__email" title={candidate?.email}>
-                    {candidate?.email}
-                  </p>
-                </div>
-              </div>
+          <dl className="conduct-profile__facts">
+            <div><dt>Applied position</dt><dd>{job?.title || 'Not specified'}</dd></div>
+            <div><dt>Experience</dt><dd>{app?.experience ?? 0} years</dd></div>
+            <div><dt>Location</dt><dd>{job?.location || app?.address || app?.country || 'Not specified'}</dd></div>
+            <div><dt>Current company</dt><dd>{app?.currentCompany || 'Not specified'}</dd></div>
+          </dl>
 
-              <dl className="conduct-candidate__details">
-                <div><dt>Applied position</dt><dd>{job?.title || 'Engineer'}</dd></div>
-                <div><dt>Location</dt><dd>{job?.location || 'Remote'}</dd></div>
-                <div><dt>Experience</dt><dd>{app?.experience || 0} years</dd></div>
-                {app?.currentCompany && (
-                  <div><dt>Current company</dt><dd>{app.currentCompany}</dd></div>
+          {app?.resumeUrl && (
+            <button
+              type="button"
+              onClick={() => setPreviewPdfUrl(app.resumeUrl || null)}
+              className="conduct-resume-button"
+            >
+              <FileText size={16} aria-hidden="true" /> View resume
+            </button>
+          )}
+
+          <details className="conduct-profile__more">
+            <summary>
+              <span><Clock size={15} aria-hidden="true" /> Interview details &amp; evaluation progress</span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className="conduct-profile__more-content">
+              <div className="conduct-profile__interview-details">
+                <span><Calendar size={14} aria-hidden="true" /> {interview.scheduledAt ? new Date(interview.scheduledAt).toLocaleString() : 'Scheduled time not available'}</span>
+                <span><Award size={14} aria-hidden="true" /> {isTech ? 'Technical competency' : 'HR and culture alignment'}</span>
+                {interview.interviewer?.name && (
+                  <span><Mail size={14} aria-hidden="true" /> {interview.interviewer.name}</span>
                 )}
-              </dl>
+              </div>
+              <ul className="conduct-profile__progress">
+                {progressSections.map((section) => (
+                  <li key={section.label} className={section.complete ? 'is-complete' : ''}>
+                    {section.complete
+                      ? <CheckCircle2 size={15} aria-hidden="true" />
+                      : <Circle size={15} aria-hidden="true" />}
+                    <span>{section.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        </section>
 
-              {/* PDF Resume Link Button */}
-              {app?.resumeUrl && (
+        <form onSubmit={handleSubmitScorecard} className="conduct-form">
+          <div className="conduct-layout">
+            <section className="conduct-card conduct-guide-card" aria-label="Interview guide and rubrics">
+              <div className="conduct-guide-card__header">
+                <InterviewStepHeading
+                  number={1}
+                  title="Interview guide & rubrics"
+                  description="Review tailored questions and scoring cues."
+                  badge={<span className="conduct-ai-badge"><Sparkles size={13} aria-hidden="true" /> AI guide</span>}
+                />
                 <button
                   type="button"
-                  onClick={() => setPreviewPdfUrl(app.resumeUrl || null)}
-                  className="conduct-resume-button"
+                  className="conduct-secondary-button"
+                  onClick={handleGenerateGuide}
+                  disabled={guideLoading}
                 >
-                  <FileText size={16} aria-hidden="true" /> View Candidate PDF Resume
+                  <Sparkles size={15} aria-hidden="true" />
+                  {guideLoading ? 'Generating…' : guide ? 'Regenerate guide' : 'Generate guide'}
                 </button>
-              )}
-              <section className="conduct-candidate__interview" aria-label="Interview details">
-                <h3><Clock size={16} aria-hidden="true" /> Interview details</h3>
-                <p><Calendar size={14} aria-hidden="true" /> {interview.scheduledAt ? new Date(interview.scheduledAt).toLocaleString() : 'Scheduled'}</p>
-                <p><Award size={14} aria-hidden="true" /> <span className="conduct-candidate__round">{isTech ? 'Technical competency' : 'HR and culture alignment'}</span></p>
-              </section>
-              <section className="conduct-candidate__progress" aria-label="Evaluation progress">
-                <h3>Evaluation progress</h3>
-                <ul>
-                  {progressSections.map((section) => (
-                    <li key={section.label} className={section.complete ? 'is-complete' : ''}>
-                      {section.complete
-                        ? <CheckCircle2 size={16} aria-hidden="true" />
-                        : <Circle size={16} aria-hidden="true" />}
-                      <span>{section.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </section>
-
-          </aside>
-
-          {/* ── RIGHT COLUMN: INTERACTIVE EVALUATION & SCORECARD FORM ────── */}
-          <div className="conduct-form">
-            <section className="conduct-card" aria-label="Interview guide and rubrics">
-              <InterviewStepHeading
-                number={1}
-                title="Interview guide & rubrics"
-                description="Review the tailored questions and rubric cues for this interview."
-                badge={<span className="conduct-ai-badge"><Sparkles size={13} aria-hidden="true" /> AI guide</span>}
-                trailing={
-                  <button
-                    type="button"
-                    className="conduct-secondary-button"
-                    onClick={handleGenerateGuide}
-                    disabled={guideLoading}
-                  >
-                    <Sparkles size={15} aria-hidden="true" />
-                    {guideLoading ? 'Generating guide…' : guide ? 'Regenerate guide' : 'Generate guide'}
-                  </button>
-                }
-              />
+              </div>
               {guideError && <p role="alert" className="conduct-inline-error"><AlertCircle size={16} aria-hidden="true" />{guideError}</p>}
               {guide ? (
                 <div className="conduct-guide">
@@ -623,24 +613,10 @@ export const ConductInterviewPage: React.FC = () => {
                             <span className="conduct-guide__nav-number">{String(index + 1).padStart(2, '0')}</span>
                             <span className="conduct-guide__nav-copy">
                               <strong>{question.competency}</strong>
-                              <small>Question {index + 1}</small>
                             </span>
                           </button>
                         ))}
                       </nav>
-                      <label className="conduct-guide__mobile-selector">
-                        Select interview question
-                        <select
-                          value={activeGuideQuestionIndexSafe}
-                          onChange={(event) => setActiveGuideQuestionIndex(Number(event.target.value))}
-                        >
-                          {guide.questions.map((question, index) => (
-                            <option key={question.id} value={index}>
-                              {index + 1}. {question.competency}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
                       {activeGuideQuestion && (
                         <article className="conduct-question" aria-label={`Question ${activeGuideQuestionIndexSafe + 1}`}>
                           <div className="conduct-question__topline">
@@ -724,172 +700,176 @@ export const ConductInterviewPage: React.FC = () => {
               )}
             </section>
 
-            <form onSubmit={handleSubmitScorecard} className="conduct-form__steps">
+            <div className="conduct-evaluation-column">
               {error && (
                 <div role="alert" className="conduct-inline-error">
                   <AlertCircle size={16} aria-hidden="true" /> {error}
                 </div>
               )}
 
-              <section className="conduct-card" aria-label="Competency ratings">
-                <InterviewStepHeading
-                  number={2}
-                  title="Competency ratings"
-                  description="Rate each area from 1 = Weak to 5 = Exceptional."
-                  trailing={<span className="conduct-average">Average <strong>{averageRating}</strong> / 5</span>}
-                />
-                <fieldset className="conduct-rating-list">
-                  <legend className="sr-only">Competency ratings from one to five</legend>
-                  {criteriaRatings.map((rating, index) => (
-                    <div key={rating.criterion} className="conduct-rating-row">
-                      <div className="conduct-rating-row__detail">
-                        <div>
-                          <h3>{rating.criterion}</h3>
-                          <p>Rate evidence observed in this competency.</p>
-                        </div>
-                        <div className="conduct-rating-row__control">
-                          <div role="radiogroup" aria-label={`Rate ${rating.criterion}`} className="conduct-rating__stars">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <button
-                                key={star}
-                                type="button"
-                                role="radio"
-                                data-score={star}
-                                aria-label={`${rating.criterion}: Rate ${star} out of 5`}
-                                aria-checked={star === rating.score}
-                                tabIndex={star === rating.score ? 0 : -1}
-                                className="conduct-rating__star"
-                                onClick={() => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: star } : item))}
-                                onKeyDown={(event) => {
-                                  const increment = event.key === 'ArrowRight' || event.key === 'ArrowUp';
-                                  const decrement = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
-                                  if (!increment && !decrement) return;
-                                  event.preventDefault();
-                                  const nextScore = Math.min(5, Math.max(1, star + (increment ? 1 : -1)));
-                                  event.currentTarget.parentElement
-                                    ?.querySelector<HTMLButtonElement>(`[data-score="${nextScore}"]`)
-                                    ?.focus();
-                                  setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: nextScore } : item));
-                                }}
-                              >
-                                <Star size={20} aria-hidden="true" />
-                              </button>
-                            ))}
+              <div className="conduct-form__steps">
+                <section className="conduct-card conduct-evaluation-card" aria-label="Competency ratings">
+                  <InterviewStepHeading
+                    number={2}
+                    title="Competency ratings"
+                    description="Rate each area from 1 = Weak to 5 = Exceptional."
+                    trailing={<span className="conduct-average">Average <strong>{averageRating}</strong> / 5</span>}
+                  />
+                  <fieldset className="conduct-rating-list">
+                    <legend className="sr-only">Competency ratings from one to five</legend>
+                    {criteriaRatings.map((rating, index) => (
+                      <div key={rating.criterion} className="conduct-rating-row">
+                        <div className="conduct-rating-row__detail">
+                          <div>
+                            <h3>{rating.criterion}</h3>
+                            <p>{RATING_LABELS[rating.score - 1]}</p>
                           </div>
-                          <span className="conduct-rating__value" aria-live="polite">
-                            {rating.score} · {RATING_LABELS[rating.score - 1]}
-                          </span>
+                          <div className="conduct-rating-row__control">
+                            <div role="radiogroup" aria-label={`Rate ${rating.criterion}`} className="conduct-rating__stars">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <button
+                                  key={star}
+                                  type="button"
+                                  role="radio"
+                                  data-score={star}
+                                  aria-label={`${rating.criterion}: Rate ${star} out of 5`}
+                                  aria-checked={star === rating.score}
+                                  tabIndex={star === rating.score ? 0 : -1}
+                                  className="conduct-rating__star"
+                                  onClick={() => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: star } : item))}
+                                  onKeyDown={(event) => {
+                                    const increment = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+                                    const decrement = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
+                                    if (!increment && !decrement) return;
+                                    event.preventDefault();
+                                    const nextScore = Math.min(5, Math.max(1, star + (increment ? 1 : -1)));
+                                    event.currentTarget.parentElement
+                                      ?.querySelector<HTMLButtonElement>(`[data-score="${nextScore}"]`)
+                                      ?.focus();
+                                    setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: nextScore } : item));
+                                  }}
+                                >
+                                  <Star size={18} aria-hidden="true" />
+                                </button>
+                              ))}
+                            </div>
+                            <span className="conduct-rating__value" aria-live="polite">
+                              {rating.score} · {RATING_LABELS[rating.score - 1]}
+                            </span>
+                          </div>
                         </div>
+                        <details className="conduct-rating-evidence">
+                          <summary>{rating.evidenceNote ? 'Edit evidence note' : 'Add evidence note'}</summary>
+                          <label className="conduct-field conduct-rating-row__evidence">
+                            Evidence (optional)
+                            <input
+                              value={rating.evidenceNote}
+                              maxLength={400}
+                              onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
+                              placeholder="Add an example observed"
+                              aria-label={`${rating.criterion} evidence note`}
+                            />
+                          </label>
+                        </details>
                       </div>
-                      <label className="conduct-field conduct-rating-row__evidence">
-                        Evidence (optional)
-                        <input
-                          value={rating.evidenceNote}
-                          maxLength={400}
-                          onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
-                          placeholder="Add an example observed during the interview"
-                          aria-label={`${rating.criterion} evidence note`}
-                        />
-                      </label>
+                    ))}
+                  </fieldset>
+                </section>
+
+                <section className="conduct-card conduct-evaluation-card" aria-label="Overall recommendation">
+                  <InterviewStepHeading
+                    number={3}
+                    title="Overall recommendation"
+                    description="Choose the recommendation that best reflects the evidence."
+                  />
+                  <fieldset className="conduct-recommendations">
+                    <legend className="sr-only">Overall recommendation *</legend>
+                    <div className="conduct-recommendations__grid">
+                      {SCORECARD_RECOMMENDATIONS.map((option) => {
+                        const isPositive = option.value === 'strong_hire' || option.value === 'hire';
+                        return (
+                          <label
+                            key={option.value}
+                            className={`conduct-recommendation conduct-recommendation--${isPositive ? 'positive' : 'negative'}`}
+                          >
+                            <input
+                              type="radio"
+                              name="overallRecommendation"
+                              value={option.value}
+                              checked={overallRecommendation === option.value}
+                              onChange={() => setOverallRecommendation(option.value)}
+                              required
+                            />
+                            <span className="conduct-recommendation__card">
+                              <span>{option.label}</span>
+                              <Check size={17} aria-hidden="true" />
+                            </span>
+                          </label>
+                        );
+                      })}
                     </div>
-                  ))}
-                </fieldset>
-              </section>
+                  </fieldset>
+                </section>
 
-              <section className="conduct-card" aria-label="Overall recommendation">
-                <InterviewStepHeading
-                  number={3}
-                  title="Overall recommendation"
-                  description="Choose the recommendation that best reflects the evidence."
-                />
-                <fieldset className="conduct-recommendations">
-                  <legend className="sr-only">Overall recommendation *</legend>
-                  <div className="conduct-recommendations__grid">
-                    {SCORECARD_RECOMMENDATIONS.map((option) => {
-                      const isPositive = option.value === 'strong_hire' || option.value === 'hire';
-                      return (
-                        <label
-                          key={option.value}
-                          className={`conduct-recommendation conduct-recommendation--${isPositive ? 'positive' : 'negative'}`}
-                        >
-                          <input
-                            type="radio"
-                            name="overallRecommendation"
-                            value={option.value}
-                            checked={overallRecommendation === option.value}
-                            onChange={() => setOverallRecommendation(option.value)}
-                            required
-                          />
-                          <span className="conduct-recommendation__card">
-                            <span>{option.label}</span>
-                            <Check size={17} aria-hidden="true" />
-                          </span>
-                        </label>
-                      );
-                    })}
+                <section className="conduct-card conduct-evaluation-card" aria-label="Overall feedback">
+                  <InterviewStepHeading
+                    number={4}
+                    title="Overall feedback"
+                    description="Required — at least 10 characters of specific, role-related feedback."
+                  />
+                  <div className="conduct-feedback">
+                    <label className="conduct-field" htmlFor="conduct-overall-notes">
+                      Overall feedback notes <span className="conduct-required" aria-hidden="true">*</span>
+                      <textarea
+                        id="conduct-overall-notes"
+                        rows={4}
+                        value={overallNotes}
+                        minLength={10}
+                        onChange={(event) => setOverallNotes(event.target.value)}
+                        placeholder="Summarize evidence, examples, and how they relate to the role."
+                        required
+                        aria-describedby="conduct-feedback-help conduct-feedback-count"
+                      />
+                    </label>
+                    <div className="conduct-feedback__footer">
+                      <span id="conduct-feedback-help">Share specific examples and role-related evidence.</span>
+                      <span id="conduct-feedback-count" aria-live="polite">{overallNotes.length} characters</span>
+                    </div>
+                    <label className="conduct-field conduct-field--optional" htmlFor="conduct-concerns">
+                      Concerns or gaps (optional)
+                      <textarea
+                        id="conduct-concerns"
+                        rows={2}
+                        value={concernsOrGaps}
+                        maxLength={600}
+                        onChange={(event) => setConcernsOrGaps(event.target.value)}
+                        placeholder="Specific risks or follow-up areas."
+                      />
+                    </label>
                   </div>
-                </fieldset>
-              </section>
-
-              <section className="conduct-card" aria-label="Overall feedback">
-                <InterviewStepHeading
-                  number={4}
-                  title="Overall feedback"
-                  description="Required — provide at least 10 characters of specific, role-related feedback."
-                />
-                <div className="conduct-feedback">
-                  <label className="conduct-field" htmlFor="conduct-overall-notes">
-                    Overall feedback notes <span className="conduct-required" aria-hidden="true">*</span>
-                    <textarea
-                      id="conduct-overall-notes"
-                      rows={5}
-                      value={overallNotes}
-                      minLength={10}
-                      onChange={(event) => setOverallNotes(event.target.value)}
-                      placeholder="Summarize the evidence you heard, specific examples, and how they relate to the role."
-                      required
-                      aria-describedby="conduct-feedback-help conduct-feedback-count"
-                    />
-                  </label>
-                  <div className="conduct-feedback__footer">
-                    <span id="conduct-feedback-help">Share specific examples and role-related evidence.</span>
-                    <span id="conduct-feedback-count" aria-live="polite">{overallNotes.length} characters</span>
-                  </div>
-                  <label className="conduct-field" htmlFor="conduct-concerns">
-                    Concerns or gaps (optional)
-                    <textarea
-                      id="conduct-concerns"
-                      rows={3}
-                      value={concernsOrGaps}
-                      maxLength={600}
-                      onChange={(event) => setConcernsOrGaps(event.target.value)}
-                      placeholder="Note any specific gaps, risks, or follow-up areas."
-                    />
-                  </label>
-                </div>
-              </section>
-
-              <div className="conduct-action-bar">
-                <button
-                  type="button"
-                  onClick={() => navigate('/recruiter/candidates')}
-                  className="conduct-secondary-button"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="api-btn conduct-submit-button"
-                >
-                  <Send size={16} aria-hidden="true" />
-                  <span>{submitting ? 'Submitting…' : 'Submit evaluation'}</span>
-                </button>
+                </section>
               </div>
-            </form>
+            </div>
           </div>
 
-        </div>
+          <div className="conduct-action-bar">
+            <button
+              type="button"
+              onClick={() => navigate('/recruiter/candidates')}
+              className="conduct-secondary-button"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || overallNotes.length < 10 || !overallRecommendation}
+              className="api-btn conduct-submit-button"
+            >
+              <Send size={16} aria-hidden="true" />
+              <span>{submitting ? 'Submitting…' : 'Submit evaluation'}</span>
+            </button>
+          </div>
+        </form>
       </main>
 
       {/* PDF VIEWER MODAL */}
