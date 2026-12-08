@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FileText, Calendar, Star, 
-  CheckCircle2, AlertCircle, Sparkles, Send, Award, Clock
+  Check, CheckCircle2, AlertCircle, Sparkles, Send, Award, Clock,
+  ChevronDown, Circle, Info, Mail
 } from 'lucide-react';
 
 import { PdfViewerModal } from '../../components/ui/PdfViewerModal';
@@ -22,6 +23,36 @@ const SCORECARD_RECOMMENDATIONS: Array<{ value: ScorecardRecommendation; label: 
   { value: 'no_hire', label: 'No Hire' },
   { value: 'strong_no_hire', label: 'Strong No Hire' }
 ];
+
+const RATING_LABELS = ['Weak', 'Below bar', 'Meets bar', 'Strong', 'Exceptional'];
+
+interface InterviewStepHeadingProps {
+  number: number;
+  title: string;
+  description: string;
+  badge?: React.ReactNode;
+  trailing?: React.ReactNode;
+}
+
+const InterviewStepHeading: React.FC<InterviewStepHeadingProps> = ({
+  number,
+  title,
+  description,
+  badge,
+  trailing
+}) => (
+  <div className="conduct-step__heading">
+    <span className="conduct-step__number" aria-hidden="true">{number}</span>
+    <div className="conduct-step__copy">
+      <div className="conduct-step__title-row">
+        <h2>{title}</h2>
+        {badge}
+      </div>
+      <p>{description}</p>
+    </div>
+    {trailing && <div className="conduct-step__trailing">{trailing}</div>}
+  </div>
+);
 
 interface InterviewRecord {
   _id: string;
@@ -80,6 +111,7 @@ export const ConductInterviewPage: React.FC = () => {
   const [guide, setGuide] = useState<InterviewGuide | null>(null);
   const [guideLoading, setGuideLoading] = useState(false);
   const [guideError, setGuideError] = useState<string | null>(null);
+  const guideQuestionsRef = useRef<HTMLDivElement>(null);
   const [questionResponses, setQuestionResponses] = useState<Array<{
     questionId: string;
     question: string;
@@ -265,22 +297,45 @@ export const ConductInterviewPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ textAlign: 'center' }}>
-          <Sparkles className="animate-spin" size={32} style={{ color: 'var(--accent)', marginBottom: 12 }} />
-          <h3 style={{ color: 'var(--gray-text-primary)', fontSize: 16 }}>Loading Conduct Workspace...</h3>
-        </div>
+      <div className="conduct-workspace" aria-busy="true">
+        <header className="conduct-header">
+          <div className="conduct-header__inner">
+            <div className="conduct-skeleton conduct-skeleton--title" />
+            <div className="conduct-skeleton conduct-skeleton--pill" />
+          </div>
+        </header>
+        <main className="conduct-page__main">
+          <div className="conduct-layout">
+            <aside className="conduct-sidebar">
+              <div className="conduct-skeleton-card">
+                <div className="conduct-skeleton conduct-skeleton--avatar" />
+                <div className="conduct-skeleton conduct-skeleton--line" />
+                <div className="conduct-skeleton conduct-skeleton--line" />
+                <div className="conduct-skeleton conduct-skeleton--button" />
+              </div>
+            </aside>
+            <div className="conduct-form">
+              {[1, 2, 3].map((step) => (
+                <div className="conduct-skeleton-card" key={step}>
+                  <div className="conduct-skeleton conduct-skeleton--line" />
+                  <div className="conduct-skeleton conduct-skeleton--line" />
+                  <div className="conduct-skeleton conduct-skeleton--line" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
 
   if (error || !interview) {
     return (
-      <div style={{ padding: 40, maxWidth: 640, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: 24, borderRadius: 16 }}>
-          <AlertCircle size={36} style={{ color: 'var(--error)', marginBottom: 12 }} />
-          <h3 style={{ fontSize: 18, color: 'var(--gray-text-primary)', marginBottom: 8 }}>Interview Conduct Workspace Error</h3>
-          <p style={{ fontSize: 14, color: 'var(--gray-text-muted)', marginBottom: 20 }}>{error || 'Unable to access interview session.'}</p>
+      <div className="conduct-workspace">
+        <div className="conduct-error">
+          <AlertCircle size={32} aria-hidden="true" />
+          <h1>Interview Conduct Workspace Error</h1>
+          <p>{error || 'Unable to access interview session.'}</p>
           <button 
             type="button" 
             onClick={() => navigate('/recruiter/candidates')}
@@ -297,6 +352,26 @@ export const ConductInterviewPage: React.FC = () => {
   const candidate = (app?.candidate || interview.candidate) as { name?: string; email?: string } | undefined;
   const job = (app?.job || interview.job) as { title?: string; location?: string; description?: string; requirements?: string } | undefined;
   const isTech = interview.type === 'technical';
+  const progressSections = [
+    { label: 'Candidate details', complete: Boolean(candidate?.name && job?.title) },
+    { label: 'Interview guide', complete: Boolean(guide) },
+    {
+      label: 'Competency ratings',
+      complete: criteriaRatings.length > 0 && criteriaRatings.every((rating) => rating.score >= 1 && rating.score <= 5)
+    },
+    { label: 'Recommendation', complete: Boolean(overallRecommendation) },
+    { label: 'Feedback notes', complete: overallNotes.trim().length >= 10 }
+  ];
+  const completedSectionCount = progressSections.filter((section) => section.complete).length;
+  const averageRating = criteriaRatings.length > 0
+    ? (criteriaRatings.reduce((total, rating) => total + rating.score, 0) / criteriaRatings.length).toFixed(1)
+    : '0.0';
+
+  const setGuideDetailsExpanded = (expanded: boolean) => {
+    guideQuestionsRef.current?.querySelectorAll<HTMLDetailsElement>('details').forEach((details) => {
+      details.open = expanded;
+    });
+  };
 
   if (success) {
     return (
@@ -309,7 +384,7 @@ export const ConductInterviewPage: React.FC = () => {
             {showHrScheduler ? (
               <div>
                 <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--gray-text-primary)', marginBottom: 16 }}>
-                  📅 Schedule HR Interview for {candidate?.name}
+                  <Calendar size={18} aria-hidden="true" /> Schedule HR Interview for {candidate?.name}
                 </h3>
                 <SchedulingCard
                   applicationId={app?._id || id || ''}
@@ -322,7 +397,7 @@ export const ConductInterviewPage: React.FC = () => {
               </div>
             ) : (
               <div style={{ textAlign: 'center' }}>
-                <CheckCircle2 size={48} style={{ color: 'var(--success)', margin: '0 auto 16px' }} />
+                <CheckCircle2 size={48} aria-hidden="true" style={{ color: 'var(--success)', margin: '0 auto 16px' }} />
                 <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--gray-text-primary)', marginBottom: 8 }}>
                   Scorecard Submitted!
                 </h2>
@@ -360,7 +435,7 @@ export const ConductInterviewPage: React.FC = () => {
                       onClick={() => setShowHrScheduler(true)}
                       style={{ width: '100%', padding: '12px 20px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}
                     >
-                      📅 Schedule HR Interview Now
+                      <Calendar size={16} aria-hidden="true" /> Schedule HR Interview Now
                     </button>
                   )}
 
@@ -379,7 +454,7 @@ export const ConductInterviewPage: React.FC = () => {
                       }}
                       style={{ width: '100%', padding: '12px 20px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14, fontWeight: 700, backgroundColor: 'var(--success)' }}
                     >
-                      ✉️ Issue Offer Letter
+                      <Mail size={16} aria-hidden="true" /> Issue Offer Letter
                     </button>
                   )}
 
@@ -402,325 +477,376 @@ export const ConductInterviewPage: React.FC = () => {
   }
 
   return (
-    <div className="interview-workspace" style={{ backgroundColor: 'var(--gray-bg)', minHeight: '100vh', paddingBottom: 60 }}>
+    <div className="conduct-workspace">
       {/* ── TOP HEADER ──────────────────────────────────────────────────────── */}
-      <header style={{ backgroundColor: '#ffffff', borderBottom: '1px solid var(--gray-border)', padding: '16px 24px', position: 'sticky', top: 0, zIndex: 10 }}>
-        <div className="interview-workspace__header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <header className="conduct-header">
+        <div className="conduct-header__inner">
+          <div className="conduct-header__identity">
             <button
               type="button"
               onClick={() => navigate('/recruiter/candidates')}
-              className="interview-workspace__back-button"
+              className="conduct-header__back"
             >
-              <ArrowLeft size={18} />
+              <ArrowLeft size={18} aria-hidden="true" />
               <span>Back to Pipeline</span>
             </button>
-            <div style={{ height: 20, width: 1, backgroundColor: 'var(--gray-border)' }} />
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <div className="conduct-header__title">
+              <div className="conduct-header__eyebrow">
                 {isTech ? 'Technical Interview Round' : 'HR Culture Round'}
               </div>
-              <h1 style={{ fontSize: 18, fontWeight: 800, color: 'var(--gray-text-primary)', margin: 0 }}>
+              <h1>
                 Conduct Evaluation — {candidate?.name || 'Candidate Profile'}
               </h1>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 'var(--radius-pill)', backgroundColor: 'rgba(79, 70, 229, 0.1)', color: 'var(--accent)', border: '1px solid rgba(79, 70, 229, 0.2)' }}>
+          <div className="conduct-header__status">
+            <span className="conduct-header__scheduled">
               {interview.status?.toUpperCase() || 'SCHEDULED'}
+            </span>
+            <span className="conduct-header__progress" aria-label={`${completedSectionCount} of 5 sections complete`}>
+              {completedSectionCount} of 5 sections complete
             </span>
           </div>
         </div>
       </header>
 
       {/* ── MAIN WORKSPACE CONTENT ─────────────────────────────────────────── */}
-      <main style={{ maxWidth: 1200, margin: '32px auto 0', padding: '0 24px' }}>
-        
-        {success && (
-          <div style={{ backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', padding: 20, borderRadius: 16, marginBottom: 24, display: 'flex', alignItems: 'center', gap: 12 }}>
-            <CheckCircle2 size={24} />
-            <div>
-              <h4 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Scorecard Submitted Successfully!</h4>
-              <p style={{ margin: 0, fontSize: 13 }}>Application stage updated and timeline activity logged. Redirecting to Candidate Pipeline...</p>
-            </div>
-          </div>
-        )}
+      <main className="conduct-page__main">
 
-        <div className="interview-workspace__layout">
+        <div className="conduct-layout">
           
           {/* ── LEFT COLUMN: CANDIDATE SUMMARY & INTEL ───────────────────── */}
-          <div className="interview-workspace__sidebar" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <aside className="conduct-sidebar">
             
             {/* Candidate Identity Card */}
-            <div className="interview-workspace__form-card" style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-                <div style={{ width: 52, height: 52, borderRadius: '50%', backgroundColor: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800 }}>
+            <section className="conduct-candidate-card">
+              <div className="conduct-candidate__identity">
+                <div className="conduct-candidate__avatar" aria-hidden="true">
                   {candidate?.name ? candidate.name.charAt(0).toUpperCase() : 'C'}
                 </div>
                 <div>
-                  <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--gray-text-primary)', margin: 0 }}>
+                  <h2 className="conduct-candidate__name">
                     {candidate?.name || 'Candidate Name'}
-                  </h3>
-                  <div style={{ fontSize: 13, color: 'var(--gray-text-muted)' }}>
+                  </h2>
+                  <p className="conduct-candidate__email" title={candidate?.email}>
                     {candidate?.email}
-                  </div>
+                  </p>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 16, borderTop: '1px solid var(--gray-border)', fontSize: 13 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--gray-text-muted)' }}>Applied Position:</span>
-                  <strong style={{ color: 'var(--gray-text-primary)' }}>{job?.title || 'Engineer'}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--gray-text-muted)' }}>Location:</span>
-                  <strong style={{ color: 'var(--gray-text-primary)' }}>{job?.location || 'Remote'}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--gray-text-muted)' }}>Experience:</span>
-                  <strong style={{ color: 'var(--gray-text-primary)' }}>{app?.experience || 0} years</strong>
-                </div>
+              <dl className="conduct-candidate__details">
+                <div><dt>Applied position</dt><dd>{job?.title || 'Engineer'}</dd></div>
+                <div><dt>Location</dt><dd>{job?.location || 'Remote'}</dd></div>
+                <div><dt>Experience</dt><dd>{app?.experience || 0} years</dd></div>
                 {app?.currentCompany && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--gray-text-muted)' }}>Current Company:</span>
-                    <strong style={{ color: 'var(--gray-text-primary)' }}>{app.currentCompany}</strong>
-                  </div>
+                  <div><dt>Current company</dt><dd>{app.currentCompany}</dd></div>
                 )}
-              </div>
+              </dl>
 
               {/* PDF Resume Link Button */}
               {app?.resumeUrl && (
                 <button
                   type="button"
                   onClick={() => setPreviewPdfUrl(app.resumeUrl || null)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    marginTop: 16,
-                    padding: '10px 16px',
-                    borderRadius: 10,
-                    backgroundColor: 'var(--gray-bg)',
-                    border: '1px solid var(--gray-border)',
-                    color: 'var(--accent)',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    width: '100%',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className="conduct-resume-button"
                 >
-                  <FileText size={16} /> View Candidate PDF Resume
+                  <FileText size={16} aria-hidden="true" /> View Candidate PDF Resume
                 </button>
               )}
-            </div>
+              <section className="conduct-candidate__interview" aria-label="Interview details">
+                <h3><Clock size={16} aria-hidden="true" /> Interview details</h3>
+                <p><Calendar size={14} aria-hidden="true" /> {interview.scheduledAt ? new Date(interview.scheduledAt).toLocaleString() : 'Scheduled'}</p>
+                <p><Award size={14} aria-hidden="true" /> <span className="conduct-candidate__round">{isTech ? 'Technical competency' : 'HR and culture alignment'}</span></p>
+              </section>
+              <section className="conduct-candidate__progress" aria-label="Evaluation progress">
+                <h3>Evaluation progress</h3>
+                <ul>
+                  {progressSections.map((section) => (
+                    <li key={section.label} className={section.complete ? 'is-complete' : ''}>
+                      {section.complete
+                        ? <CheckCircle2 size={16} aria-hidden="true" />
+                        : <Circle size={16} aria-hidden="true" />}
+                      <span>{section.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </section>
 
-            {/* Interview Schedule Details */}
-            <div className="interview-workspace__form-card" style={cardStyle}>
-              <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-text-primary)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Clock size={16} style={{ color: 'var(--accent)' }} /> Interview Schedule Details
-              </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--gray-text-primary)' }}>
-                  <Calendar size={14} style={{ color: 'var(--gray-text-muted)' }} />
-                  <span>{interview.scheduledAt ? new Date(interview.scheduledAt).toLocaleString() : 'Scheduled'}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--gray-text-primary)' }}>
-                  <Award size={14} style={{ color: 'var(--gray-text-muted)' }} />
-                  <span>Round: <strong>{isTech ? 'Technical Competency' : 'HR & Culture Alignment'}</strong></span>
-                </div>
-              </div>
-            </div>
-
-          </div>
+          </aside>
 
           {/* ── RIGHT COLUMN: INTERACTIVE EVALUATION & SCORECARD FORM ────── */}
-          <div className="interview-workspace__form-card" style={cardStyle}>
-            <div style={{ marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--gray-border)' }}>
-              <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--gray-text-primary)', marginBottom: 4 }}>
-                Candidate Evaluation Scorecard
-              </h2>
-              <p style={{ fontSize: 14, color: 'var(--gray-text-muted)', margin: 0 }}>
-                Rate performance across evaluation criteria, provide structured notes, and select your recommendation.
-              </p>
-            </div>
-
-            <section style={{ marginBottom: 24, padding: 16, borderRadius: 12, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)' }}>
-              <div className="interview-workspace__guide-header">
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 16, color: 'var(--gray-text-primary)' }}>AI Interview Guide & Rubrics</h3>
-                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--gray-text-muted)' }}>
-                    Generate a guide tailored to the job and candidate resume. Review the rubric cues during the interview.
-                  </p>
-                </div>
-                <button type="button" className="api-btn interview-workspace__guide-action" onClick={handleGenerateGuide} disabled={guideLoading}>
-                  <Sparkles size={15} />
-                  {guideLoading ? 'Generating guide…' : guide ? 'Regenerate guide' : 'Generate guide'}
-                </button>
-              </div>
-              {guideError && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{guideError}</p>}
+          <div className="conduct-form">
+            <section className="conduct-card" aria-label="Interview guide and rubrics">
+              <InterviewStepHeading
+                number={1}
+                title="Interview guide & rubrics"
+                description="Review the tailored questions and rubric cues for this interview."
+                badge={<span className="conduct-ai-badge"><Sparkles size={13} aria-hidden="true" /> AI guide</span>}
+                trailing={
+                  <button
+                    type="button"
+                    className="conduct-secondary-button"
+                    onClick={handleGenerateGuide}
+                    disabled={guideLoading}
+                  >
+                    <Sparkles size={15} aria-hidden="true" />
+                    {guideLoading ? 'Generating guide…' : guide ? 'Regenerate guide' : 'Generate guide'}
+                  </button>
+                }
+              />
+              {guideError && <p role="alert" className="conduct-inline-error"><AlertCircle size={16} aria-hidden="true" />{guideError}</p>}
               {guide ? (
-                <div style={{ display: 'grid', gap: 12 }}>
+                <div className="conduct-guide">
                   {guide.focusAreas.length > 0 && (
-                    <p style={{ margin: 0, fontSize: 13 }}><strong>Focus areas:</strong> {guide.focusAreas.join(' · ')}</p>
+                    <div className="conduct-guide__focus">
+                      <h3>Focus areas</h3>
+                      <div className="conduct-guide__chips">
+                        {guide.focusAreas.map((area) => <span className="conduct-guide__chip" key={area}>{area}</span>)}
+                      </div>
+                    </div>
                   )}
-                  {guide.questions.map((question, index) => {
-                    const responseIndex = questionResponses.findIndex((item) => item.questionId === question.id);
-                    const response = questionResponses[responseIndex];
-                    return (
-                      <article key={question.id} style={{ padding: 14, borderRadius: 10, backgroundColor: '#ffffff', border: '1px solid var(--gray-border)' }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', marginBottom: 5 }}>
-                          {index + 1}. {question.competency}
-                        </div>
-                        <p style={{ margin: '0 0 8px', fontWeight: 600, fontSize: 14 }}>{question.question}</p>
-                        <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--gray-text-muted)' }}>
-                          <strong>Why this question:</strong> {question.targetReason}
-                        </p>
-                        <details>
-                          <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Show 1 / 3 / 5 rubric cues</summary>
-                          <div style={{ display: 'grid', gap: 6, marginTop: 10, fontSize: 12 }}>
-                            <p style={{ margin: 0 }}><strong>1 · Weak:</strong> {question.rubricCues.weak_1}</p>
-                            <p style={{ margin: 0 }}><strong>3 · Meets bar:</strong> {question.rubricCues.meetsBar_3}</p>
-                            <p style={{ margin: 0 }}><strong>5 · Exceptional:</strong> {question.rubricCues.exceptional_5}</p>
+                  {guide.questions.length > 1 && (
+                    <div className="conduct-guide__controls">
+                      <span>{guide.questions.length} tailored questions</span>
+                      <button type="button" onClick={() => setGuideDetailsExpanded(true)}>Expand all</button>
+                      <span aria-hidden="true">·</span>
+                      <button type="button" onClick={() => setGuideDetailsExpanded(false)}>Collapse all</button>
+                    </div>
+                  )}
+                  <div className="conduct-guide__questions" ref={guideQuestionsRef}>
+                    {guide.questions.map((question, index) => {
+                      const responseIndex = questionResponses.findIndex((item) => item.questionId === question.id);
+                      const response = questionResponses[responseIndex];
+                      return (
+                        <article key={question.id} className="conduct-question">
+                          <div className="conduct-question__topline">
+                            <span className="conduct-guide__chip">{question.competency}</span>
+                            <h3>Question {index + 1}</h3>
                           </div>
-                        </details>
-                        {response && (
-                          <div style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', gap: 8, marginTop: 12 }}>
-                            <label className="interview-workspace__field-label interview-workspace__field" style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
-                              Question rating (optional)
-                              <select
-                                value={response.score}
-                                onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, score: event.target.value ? Number(event.target.value) : '' } : item))}
-                              >
-                                <option value="">Not rated</option>
-                                {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
-                              </select>
-                            </label>
-                            <label className="interview-workspace__field-label interview-workspace__field" style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
-                              Answer evidence (optional)
-                              <input
-                                value={response.answerNote}
-                                maxLength={400}
-                                onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, answerNote: event.target.value } : item))}
-                                placeholder="Add a brief note about the candidate's answer"
-                              />
-                            </label>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                          <details className="conduct-question__details" open={index === 0} aria-label={`Question ${index + 1}: ${question.question}`}>
+                            <summary className="conduct-question__prompt">
+                              <span>{question.question}</span>
+                              <ChevronDown size={16} aria-hidden="true" />
+                            </summary>
+                            <div className="conduct-question__body">
+                              <p className="conduct-question__reason">
+                                <Info size={15} aria-hidden="true" />
+                                <span><strong>Why this question</strong> {question.targetReason}</span>
+                              </p>
+                              <details className="conduct-question__rubric" open={index === 0}>
+                                <summary className="conduct-question__rubric-toggle">
+                                  <span>Show 1 / 3 / 5 rubric cues</span>
+                                  <ChevronDown size={16} aria-hidden="true" />
+                                </summary>
+                                <div className="conduct-rubric-grid">
+                                  <div><h4>1 · Weak</h4><p>{question.rubricCues.weak_1}</p></div>
+                                  <div><h4>3 · Meets bar</h4><p>{question.rubricCues.meetsBar_3}</p></div>
+                                  <div><h4>5 · Exceptional</h4><p>{question.rubricCues.exceptional_5}</p></div>
+                                </div>
+                              </details>
+                              {response && (
+                                <div className="conduct-question__fields">
+                                  <label className="conduct-field">
+                                    Question rating (optional)
+                                    <select
+                                      value={response.score}
+                                      aria-label={`Question rating for question ${index + 1}`}
+                                      onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, score: event.target.value ? Number(event.target.value) : '' } : item))}
+                                    >
+                                      <option value="">Not rated</option>
+                                      {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
+                                    </select>
+                                  </label>
+                                  <label className="conduct-field">
+                                    Answer evidence (optional)
+                                    <input
+                                      value={response.answerNote}
+                                      maxLength={400}
+                                      onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, answerNote: event.target.value } : item))}
+                                      placeholder="Add a brief note about the candidate's answer"
+                                    />
+                                  </label>
+                                </div>
+                              )}
+                            </div>
+                          </details>
+                        </article>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : (
-                <p className="interview-workspace__empty" style={{ margin: 0 }}>
-                  No interview guide yet. Generate one to see tailored questions and grading rubrics for this candidate.
-                </p>
+                <div className="conduct-empty-state">
+                  <Sparkles size={20} aria-hidden="true" />
+                  <p>No interview guide yet. Generate one to see tailored questions and grading rubrics for this candidate.</p>
+                </div>
               )}
             </section>
 
-            {error && (
-              <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', color: 'var(--error)', padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <AlertCircle size={16} /> {error}
-              </div>
-            )}
+            <form onSubmit={handleSubmitScorecard} className="conduct-form__steps">
+              {error && (
+                <div role="alert" className="conduct-inline-error">
+                  <AlertCircle size={16} aria-hidden="true" /> {error}
+                </div>
+              )}
 
-            <form onSubmit={handleSubmitScorecard} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              
-              <label className="interview-workspace__field-label interview-workspace__field" style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
-                Overall recommendation *
-                <select
-                  value={overallRecommendation}
-                  onChange={(event) => setOverallRecommendation(event.target.value as ScorecardRecommendation)}
-                  required
-                >
-                  {SCORECARD_RECOMMENDATIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-
-              <div style={{ display: 'grid', gap: 14, padding: 16, backgroundColor: 'var(--gray-bg)', borderRadius: 12, border: '1px solid var(--gray-border)' }}>
-                <h3 style={{ margin: 0, fontSize: 14, color: 'var(--gray-text-primary)' }}>Competency ratings (1 = Weak, 5 = Exceptional)</h3>
-                {criteriaRatings.map((rating, index) => (
-                  <div key={rating.criterion} className="interview-workspace__field" style={{ display: 'grid', gap: 8, paddingBottom: 12, borderBottom: index < criteriaRatings.length - 1 ? '1px solid var(--gray-border)' : 'none' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                      <strong style={{ fontSize: 13, color: 'var(--gray-text-primary)' }}>{rating.criterion}</strong>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button
-                            key={star}
-                            type="button"
-                            aria-label={`${rating.criterion}: ${star} out of 5`}
-                            aria-pressed={star === rating.score}
-                            onClick={() => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: star } : item))}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
-                          >
-                            <Star
-                              size={20}
-                              fill={star <= rating.score ? '#f59e0b' : 'none'}
-                              color={star <= rating.score ? '#f59e0b' : '#cbd5e1'}
-                            />
-                          </button>
-                        ))}
+              <section className="conduct-card" aria-label="Competency ratings">
+                <InterviewStepHeading
+                  number={2}
+                  title="Competency ratings"
+                  description="Rate each area from 1 = Weak to 5 = Exceptional."
+                  trailing={<span className="conduct-average">Average <strong>{averageRating}</strong> / 5</span>}
+                />
+                <fieldset className="conduct-rating-list">
+                  <legend className="sr-only">Competency ratings from one to five</legend>
+                  {criteriaRatings.map((rating, index) => (
+                    <div key={rating.criterion} className="conduct-rating-row">
+                      <div className="conduct-rating-row__detail">
+                        <div>
+                          <h3>{rating.criterion}</h3>
+                          <p>Rate evidence observed in this competency.</p>
+                        </div>
+                        <div className="conduct-rating-row__control">
+                          <div role="radiogroup" aria-label={`Rate ${rating.criterion}`} className="conduct-rating__stars">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                role="radio"
+                                data-score={star}
+                                aria-label={`${rating.criterion}: Rate ${star} out of 5`}
+                                aria-checked={star === rating.score}
+                                tabIndex={star === rating.score ? 0 : -1}
+                                className="conduct-rating__star"
+                                onClick={() => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: star } : item))}
+                                onKeyDown={(event) => {
+                                  const increment = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+                                  const decrement = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
+                                  if (!increment && !decrement) return;
+                                  event.preventDefault();
+                                  const nextScore = Math.min(5, Math.max(1, star + (increment ? 1 : -1)));
+                                  event.currentTarget.parentElement
+                                    ?.querySelector<HTMLButtonElement>(`[data-score="${nextScore}"]`)
+                                    ?.focus();
+                                  setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: nextScore } : item));
+                                }}
+                              >
+                                <Star size={20} aria-hidden="true" />
+                              </button>
+                            ))}
+                          </div>
+                          <span className="conduct-rating__value" aria-live="polite">
+                            {rating.score} · {RATING_LABELS[rating.score - 1]}
+                          </span>
+                        </div>
                       </div>
+                      <label className="conduct-field conduct-rating-row__evidence">
+                        Evidence (optional)
+                        <input
+                          value={rating.evidenceNote}
+                          maxLength={400}
+                          onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
+                          placeholder="Add an example observed during the interview"
+                          aria-label={`${rating.criterion} evidence note`}
+                        />
+                      </label>
                     </div>
-                    <input
-                      value={rating.evidenceNote}
-                      maxLength={400}
-                      onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
-                      placeholder="Example or evidence observed (optional)"
-                      aria-label={`${rating.criterion} evidence note`}
-                    />
+                  ))}
+                </fieldset>
+              </section>
+
+              <section className="conduct-card" aria-label="Overall recommendation">
+                <InterviewStepHeading
+                  number={3}
+                  title="Overall recommendation"
+                  description="Choose the recommendation that best reflects the evidence."
+                />
+                <fieldset className="conduct-recommendations">
+                  <legend className="sr-only">Overall recommendation *</legend>
+                  <div className="conduct-recommendations__grid">
+                    {SCORECARD_RECOMMENDATIONS.map((option) => {
+                      const isPositive = option.value === 'strong_hire' || option.value === 'hire';
+                      return (
+                        <label
+                          key={option.value}
+                          className={`conduct-recommendation conduct-recommendation--${isPositive ? 'positive' : 'negative'}`}
+                        >
+                          <input
+                            type="radio"
+                            name="overallRecommendation"
+                            value={option.value}
+                            checked={overallRecommendation === option.value}
+                            onChange={() => setOverallRecommendation(option.value)}
+                            required
+                          />
+                          <span className="conduct-recommendation__card">
+                            <span>{option.label}</span>
+                            <Check size={17} aria-hidden="true" />
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                </fieldset>
+              </section>
 
-              <div className="interview-workspace__field">
-                <label style={labelStyle}>Overall feedback notes *</label>
-                <textarea
-                  rows={5}
-                  value={overallNotes}
-                  minLength={10}
-                  onChange={(event) => setOverallNotes(event.target.value)}
-                  placeholder="Summarize the evidence you heard, specific examples, and how they relate to the role."
-                  required
-                  style={{ width: '100%', padding: 12, borderRadius: 10, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' }}
+              <section className="conduct-card" aria-label="Overall feedback">
+                <InterviewStepHeading
+                  number={4}
+                  title="Overall feedback"
+                  description="Required — provide at least 10 characters of specific, role-related feedback."
                 />
-              </div>
+                <div className="conduct-feedback">
+                  <label className="conduct-field" htmlFor="conduct-overall-notes">
+                    Overall feedback notes <span className="conduct-required" aria-hidden="true">*</span>
+                    <textarea
+                      id="conduct-overall-notes"
+                      rows={5}
+                      value={overallNotes}
+                      minLength={10}
+                      onChange={(event) => setOverallNotes(event.target.value)}
+                      placeholder="Summarize the evidence you heard, specific examples, and how they relate to the role."
+                      required
+                      aria-describedby="conduct-feedback-help conduct-feedback-count"
+                    />
+                  </label>
+                  <div className="conduct-feedback__footer">
+                    <span id="conduct-feedback-help">Share specific examples and role-related evidence.</span>
+                    <span id="conduct-feedback-count" aria-live="polite">{overallNotes.length} characters</span>
+                  </div>
+                  <label className="conduct-field" htmlFor="conduct-concerns">
+                    Concerns or gaps (optional)
+                    <textarea
+                      id="conduct-concerns"
+                      rows={3}
+                      value={concernsOrGaps}
+                      maxLength={600}
+                      onChange={(event) => setConcernsOrGaps(event.target.value)}
+                      placeholder="Note any specific gaps, risks, or follow-up areas."
+                    />
+                  </label>
+                </div>
+              </section>
 
-              <div className="interview-workspace__field">
-                <label style={labelStyle}>Concerns or gaps (optional)</label>
-                <textarea
-                  rows={2}
-                  value={concernsOrGaps}
-                  maxLength={600}
-                  onChange={(event) => setConcernsOrGaps(event.target.value)}
-                  placeholder="Note any specific gaps, risks, or follow-up areas."
-                  style={{ width: '100%', padding: 12, borderRadius: 10, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div className="interview-workspace__actions">
+              <div className="conduct-action-bar">
                 <button
                   type="button"
                   onClick={() => navigate('/recruiter/candidates')}
-                  className="interview-workspace__secondary-button"
+                  className="conduct-secondary-button"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="api-btn"
-                  style={{ padding: '10px 24px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                  className="api-btn conduct-submit-button"
                 >
-                  <Send size={16} />
-                  <span>{submitting ? 'Submitting Scorecard...' : 'Submit Evaluation Scorecard'}</span>
+                  <Send size={16} aria-hidden="true" />
+                  <span>{submitting ? 'Submitting…' : 'Submit evaluation'}</span>
                 </button>
               </div>
-
             </form>
           </div>
 
@@ -736,20 +862,4 @@ export const ConductInterviewPage: React.FC = () => {
       />
     </div>
   );
-};
-
-const cardStyle: React.CSSProperties = {
-  backgroundColor: '#ffffff',
-  borderRadius: 16,
-  border: '1px solid var(--gray-border)',
-  padding: 24,
-  boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)'
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 13,
-  fontWeight: 700,
-  color: 'var(--gray-text-primary)',
-  marginBottom: 0
 };
