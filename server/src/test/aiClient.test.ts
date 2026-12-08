@@ -4,7 +4,7 @@ vi.mock('../config/aiService', () => ({
   getAIServiceConfig: () => ({
     baseUrl: 'https://ai-service.example',
     token: 'test-internal-token',
-    timeoutMs: 15000
+    timeoutMs: 120000
   })
 }));
 
@@ -27,10 +27,12 @@ const question = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('interview AI service client', () => {
   it('sends guide inputs to the internal endpoint and validates the response', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       guide: {
         questions: [question, { ...question, id: 'q2' }, { ...question, id: 'q3' }, { ...question, id: 'q4' }],
@@ -50,6 +52,7 @@ describe('interview AI service client', () => {
       'https://ai-service.example/internal/interview/generate-guide'
     );
     expect(fetchMock.mock.calls[0][1].headers['X-Internal-Service-Token']).toBe('test-internal-token');
+    expect(timeoutSpy).toHaveBeenCalledWith(150_000);
   });
 
   it('validates summary response structure before returning it', async () => {

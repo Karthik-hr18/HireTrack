@@ -11,6 +11,9 @@ interface InterviewAiResponse<T> {
   summary?: T;
 }
 
+// Allows the AI service's three 45-second provider attempts plus retry delays.
+const MIN_INTERVIEW_REQUEST_TIMEOUT_MS = 150_000;
+
 const postInterviewRequest = async <T>(
   path: string,
   payload: Record<string, unknown>,
@@ -18,6 +21,7 @@ const postInterviewRequest = async <T>(
   schema: { parse: (value: unknown) => T }
 ): Promise<T> => {
   const config = getAIServiceConfig();
+  const timeoutMs = Math.max(config.timeoutMs, MIN_INTERVIEW_REQUEST_TIMEOUT_MS);
   const response = await fetch(`${config.baseUrl}/internal/interview/${path}`, {
     method: 'POST',
     headers: {
@@ -25,7 +29,7 @@ const postInterviewRequest = async <T>(
       'X-Internal-Service-Token': config.token
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(20_000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   if (!response.ok) {
