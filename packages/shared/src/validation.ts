@@ -236,11 +236,6 @@ export const questionResponseRatingSchema = z.object({
   answerNote: z.string().max(400).optional().default(''),
 });
 
-export const ConductInterviewScorecardSchema = SubmitScorecardSchema.extend({
-  questionResponses: z.array(questionResponseRatingSchema).optional().default([]),
-  concernsOrGaps: z.string().max(600).optional().default(''),
-});
-
 export const createScorecardSchema = z.object({
   stageName: z.string().min(1).default('Technical Interview'),
   overallRecommendation: scorecardRecommendationSchema,
@@ -249,6 +244,8 @@ export const createScorecardSchema = z.object({
   overallNotes: z.string().trim().min(10, 'Please provide detailed interviewer observations.'),
   concernsOrGaps: z.string().max(600).optional().default(''),
 });
+
+export const ConductInterviewScorecardSchema = createScorecardSchema;
 
 export type ScorecardRecommendation = z.infer<typeof scorecardRecommendationSchema>;
 export type CriterionRating = z.infer<typeof criterionRatingSchema>;

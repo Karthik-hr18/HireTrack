@@ -20,18 +20,14 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
     }
 
     const validatedData = ConductInterviewScorecardSchema.parse(req.body);
-    const { 
-      recommendation, 
-      comments, 
-      ratings,
+    const {
+      stageName,
+      overallRecommendation,
+      criteriaRatings,
       questionResponses,
-      concernsOrGaps,
-      communication,
-      cultureFit,
-      salaryExpectation,
-      salaryOffered 
+      overallNotes,
+      concernsOrGaps
     } = validatedData;
-
     // Check if Interview exists
     const interview = await Interview.findById(id);
     if (!interview) {
@@ -44,6 +40,20 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
         code: 'FORBIDDEN'
       });
     }
+
+    const isRecommended = overallRecommendation === 'hire' || overallRecommendation === 'strong_hire';
+    const recommendation = !isRecommended
+      ? 'reject'
+      : interview.type === 'technical' ? 'pass' : 'hire';
+    const comments = overallNotes;
+    const ratingFor = (criterion: string) =>
+      criteriaRatings.find((rating) => rating.criterion === criterion)?.score ?? 3;
+    const ratings = {
+      technical: ratingFor('Technical & Problem Solving'),
+      roleSpecific: ratingFor('Role-Specific Depth')
+    };
+    const communication = ratingFor('Communication & Articulation');
+    const cultureFit = ratingFor('Culture Alignment & Collaboration');
 
     // Verify status is scheduled
     if (interview.status !== 'scheduled') {
@@ -87,34 +97,15 @@ export const submitScorecard = async (req: Request, res: Response, next: NextFun
       ratings: ratings || {},
       communication,
       cultureFit,
-      salaryExpectation,
-      salaryOffered,
       submittedBy: new mongoose.Types.ObjectId(req.user.id)
     });
 
-    const criterionRatings = [
-      {
-        criterion: 'Technical & Problem Solving',
-        score: ratings?.technical ?? 3,
-        evidenceNote: ''
-      },
-      {
-        criterion: 'Communication & Articulation',
-        score: communication ?? 3,
-        evidenceNote: ''
-      },
-      {
-        criterion: 'Culture Alignment & Collaboration',
-        score: cultureFit ?? 3,
-        evidenceNote: ''
-      }
-    ];
     const structuredScorecard: IApplicationScorecard = {
       _id: new mongoose.Types.ObjectId(),
       reviewerId: new mongoose.Types.ObjectId(req.user.id),
-      stageName: interview.type === 'technical' ? 'Technical Interview' : 'HR Interview',
-      overallRecommendation: recommendation === 'reject' ? 'no_hire' : 'hire',
-      criteriaRatings: criterionRatings,
+      stageName,
+      overallRecommendation,
+      criteriaRatings,
       questionResponses,
       overallNotes: comments,
       concernsOrGaps,

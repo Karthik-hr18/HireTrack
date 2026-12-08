@@ -17,6 +17,23 @@ vi.mock('../services/aiClient', () => ({
   generateInterviewSummaryWithAI: vi.fn()
 }));
 
+const createSubmittedScorecard = (
+  overallRecommendation: 'hire' | 'no_hire',
+  overallNotes: string
+) => ({
+  stageName: 'Technical Interview',
+  overallRecommendation,
+  criteriaRatings: [
+    { criterion: 'Technical & Problem Solving', score: 4, evidenceNote: 'Explained tradeoffs.' },
+    { criterion: 'Communication & Articulation', score: 4, evidenceNote: '' },
+    { criterion: 'Culture Alignment & Collaboration', score: 4, evidenceNote: '' },
+    { criterion: 'Role-Specific Depth', score: 4, evidenceNote: '' }
+  ],
+  questionResponses: [],
+  overallNotes,
+  concernsOrGaps: ''
+});
+
 dotenv.config();
 
 describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
@@ -206,10 +223,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     const req = {
       user: { id: adminId, email: 'admin@test-scorecard.com', role: 'admin', isEmailVerified: true },
       params: { id: interview1Id },
-      body: {
-        recommendation: 'pass',
-        comments: 'Excellent coding structure and algorithm optimization skills.'
-      }
+      body: createSubmittedScorecard('hire', 'Excellent coding structure and algorithm optimization skills.')
     } as unknown as Request;
 
     let responseStatus = 0;
@@ -248,14 +262,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     const req = {
       user: { id: adminId, email: 'admin@test-scorecard.com', role: 'admin', isEmailVerified: true },
       params: { id: interview2Id },
-      body: {
-        recommendation: 'hire',
-        comments: 'Great cultural fit, verified expectations.',
-        communication: 5,
-        cultureFit: 5,
-        salaryExpectation: 95000,
-        salaryOffered: 100000
-      }
+      body: createSubmittedScorecard('hire', 'Great collaboration and communication, verified expectations.')
     } as unknown as Request;
 
     let responseStatus = 0;
@@ -287,14 +294,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     const req = {
       user: { id: adminId, email: 'admin@test-scorecard.com', role: 'admin', isEmailVerified: true },
       params: { id: interview3Id },
-      body: {
-        recommendation: 'reject',
-        comments: 'Expectations do not align with company budget.',
-        communication: 3,
-        cultureFit: 2,
-        salaryExpectation: 150000,
-        salaryOffered: 100000
-      }
+      body: createSubmittedScorecard('no_hire', 'Expectations do not align with role requirements.')
     } as unknown as Request;
 
     let responseStatus = 0;
@@ -333,10 +333,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     const req = {
       user: { id: recruiterId, email: 'recruiter@test-scorecard.com', role: 'recruiter', isEmailVerified: true },
       params: { id: recruiterInterview._id.toString() },
-      body: {
-        recommendation: 'pass',
-        comments: 'Recruiter assessment with sufficient evidence.'
-      }
+      body: createSubmittedScorecard('hire', 'Recruiter assessment with sufficient evidence.')
     } as unknown as Request;
 
     let responseStatus = 0;

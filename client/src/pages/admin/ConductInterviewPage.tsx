@@ -2,12 +2,26 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, FileText, Calendar, Star, 
-  CheckCircle2, XCircle, AlertCircle, Sparkles, Send, Award, Clock
+  CheckCircle2, AlertCircle, Sparkles, Send, Award, Clock
 } from 'lucide-react';
 
 import { PdfViewerModal } from '../../components/ui/PdfViewerModal';
 import { SchedulingCard } from '../recruiter/workspace/SchedulingCard';
-import type { AiInterviewSummary, InterviewGuide } from '@hiretrack/shared';
+import type { AiInterviewSummary, InterviewGuide, ScorecardRecommendation } from '@hiretrack/shared';
+
+const INTERVIEW_COMPETENCIES = [
+  'Technical & Problem Solving',
+  'Communication & Articulation',
+  'Culture Alignment & Collaboration',
+  'Role-Specific Depth'
+] as const;
+
+const SCORECARD_RECOMMENDATIONS: Array<{ value: ScorecardRecommendation; label: string }> = [
+  { value: 'strong_hire', label: 'Strong Hire' },
+  { value: 'hire', label: 'Hire' },
+  { value: 'no_hire', label: 'No Hire' },
+  { value: 'strong_no_hire', label: 'Strong No Hire' }
+];
 
 interface InterviewRecord {
   _id: string;
@@ -54,11 +68,12 @@ export const ConductInterviewPage: React.FC = () => {
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
 
   // Scorecard Evaluation Form State
-  const [recommendation, setRecommendation] = useState<'pass' | 'hire' | 'reject'>('pass');
-  const [comments, setComments] = useState('');
-  const [techRating, setTechRating] = useState(4);
-  const [commRating, setCommRating] = useState(4);
-  const [cultureRating, setCultureRating] = useState(4);
+  const [overallRecommendation, setOverallRecommendation] = useState<ScorecardRecommendation>('hire');
+  const [criteriaRatings, setCriteriaRatings] = useState(
+    INTERVIEW_COMPETENCIES.map((criterion) => ({ criterion, score: 4, evidenceNote: '' }))
+  );
+  const [overallNotes, setOverallNotes] = useState('');
+  const [concernsOrGaps, setConcernsOrGaps] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [showHrScheduler, setShowHrScheduler] = useState(false);
@@ -109,12 +124,6 @@ export const ConductInterviewPage: React.FC = () => {
         if (found) {
           setInterview(found);
           setGuide(found.application?.interviewGuide ?? null);
-          // Default recommendation based on type
-          if (found.type === 'technical') {
-            setRecommendation('pass');
-          } else {
-            setRecommendation('hire');
-          }
         } else {
           // If not found in mine, try fetching candidate application profile directly
           const appRes = await fetch(`${apiUrl}/api/applications/${id}`, {
@@ -131,7 +140,6 @@ export const ConductInterviewPage: React.FC = () => {
                 application: appData.application
               });
               setGuide(appData.application?.interviewGuide ?? null);
-              setRecommendation(schedInt.type === 'hr' ? 'hire' : 'pass');
             } else {
               throw new Error('No scheduled interview found for this candidate profile.');
             }
@@ -207,7 +215,7 @@ export const ConductInterviewPage: React.FC = () => {
     e.preventDefault();
     if (!interview || !token) return;
 
-    if (!comments.trim()) {
+    if (!overallNotes.trim()) {
       setError('Please provide detailed interviewer feedback notes.');
       return;
     }
@@ -224,9 +232,9 @@ export const ConductInterviewPage: React.FC = () => {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          recommendation,
-          comments,
-          ratings: { technical: techRating },
+          stageName: isTech ? 'Technical Interview' : 'HR Interview',
+          overallRecommendation,
+          criteriaRatings,
           questionResponses: questionResponses
             .filter((item) => item.score !== '')
             .map(({ questionId, score, answerNote }) => ({
@@ -234,8 +242,8 @@ export const ConductInterviewPage: React.FC = () => {
               score: Number(score),
               answerNote
             })),
-          communication: commRating,
-          cultureFit: cultureRating
+          overallNotes,
+          concernsOrGaps
         })
       });
 
@@ -345,7 +353,7 @@ export const ConductInterviewPage: React.FC = () => {
                 )}
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {isTech && (recommendation === 'pass' || recommendation === 'hire') && (
+                  {isTech && (overallRecommendation === 'strong_hire' || overallRecommendation === 'hire') && (
                     <button
                       type="button"
                       className="btn-primary-md"
@@ -356,7 +364,7 @@ export const ConductInterviewPage: React.FC = () => {
                     </button>
                   )}
 
-                  {!isTech && (recommendation === 'pass' || recommendation === 'hire') && (
+                  {!isTech && (overallRecommendation === 'strong_hire' || overallRecommendation === 'hire') && (
                     <button
                       type="button"
                       className="btn-primary-md"
@@ -618,203 +626,79 @@ export const ConductInterviewPage: React.FC = () => {
 
             <form onSubmit={handleSubmitScorecard} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
               
-              {/* 1. Recommendation Selector */}
-              <div>
-                <label style={labelStyle}>Overall Stage Recommendation *</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  
-                  {isTech ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setRecommendation('pass')}
-                        style={{
-                          padding: '14px 16px',
-                          borderRadius: 12,
-                          border: `2px solid ${recommendation === 'pass' ? 'var(--accent)' : 'var(--gray-border)'}`,
-                          backgroundColor: recommendation === 'pass' ? 'rgba(79, 70, 229, 0.06)' : 'var(--gray-bg)',
-                          color: recommendation === 'pass' ? 'var(--accent)' : 'var(--gray-text-primary)',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          fontSize: 14
-                        }}
-                      >
-                        <CheckCircle2 size={18} /> Pass (Advance Stage)
-                      </button>
+              <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                Overall recommendation *
+                <select
+                  value={overallRecommendation}
+                  onChange={(event) => setOverallRecommendation(event.target.value as ScorecardRecommendation)}
+                  required
+                >
+                  {SCORECARD_RECOMMENDATIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
 
-                      <button
-                        type="button"
-                        onClick={() => setRecommendation('reject')}
-                        style={{
-                          padding: '14px 16px',
-                          borderRadius: 12,
-                          border: `2px solid ${recommendation === 'reject' ? 'var(--error)' : 'var(--gray-border)'}`,
-                          backgroundColor: recommendation === 'reject' ? 'rgba(239, 68, 68, 0.06)' : 'var(--gray-bg)',
-                          color: recommendation === 'reject' ? 'var(--error)' : 'var(--gray-text-primary)',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          fontSize: 14
-                        }}
-                      >
-                        <XCircle size={18} /> Reject Application
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setRecommendation('hire')}
-                        style={{
-                          padding: '14px 16px',
-                          borderRadius: 12,
-                          border: `2px solid ${recommendation === 'hire' ? 'var(--accent)' : 'var(--gray-border)'}`,
-                          backgroundColor: recommendation === 'hire' ? 'rgba(79, 70, 229, 0.06)' : 'var(--gray-bg)',
-                          color: recommendation === 'hire' ? 'var(--accent)' : 'var(--gray-text-primary)',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          fontSize: 14
-                        }}
-                      >
-                        <CheckCircle2 size={18} /> Hire (Offer Candidate)
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setRecommendation('reject')}
-                        style={{
-                          padding: '14px 16px',
-                          borderRadius: 12,
-                          border: `2px solid ${recommendation === 'reject' ? 'var(--error)' : 'var(--gray-border)'}`,
-                          backgroundColor: recommendation === 'reject' ? 'rgba(239, 68, 68, 0.06)' : 'var(--gray-bg)',
-                          color: recommendation === 'reject' ? 'var(--error)' : 'var(--gray-text-primary)',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          fontSize: 14
-                        }}
-                      >
-                        <XCircle size={18} /> Reject Application
-                      </button>
-                    </>
-                  )}
-                </div>
+              <div style={{ display: 'grid', gap: 14, padding: 16, backgroundColor: 'var(--gray-bg)', borderRadius: 12, border: '1px solid var(--gray-border)' }}>
+                <h3 style={{ margin: 0, fontSize: 14, color: 'var(--gray-text-primary)' }}>Competency ratings (1 = Weak, 5 = Exceptional)</h3>
+                {criteriaRatings.map((rating, index) => (
+                  <div key={rating.criterion} style={{ display: 'grid', gap: 8, paddingBottom: 12, borderBottom: index < criteriaRatings.length - 1 ? '1px solid var(--gray-border)' : 'none' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                      <strong style={{ fontSize: 13, color: 'var(--gray-text-primary)' }}>{rating.criterion}</strong>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            aria-label={`${rating.criterion}: ${star} out of 5`}
+                            aria-pressed={star === rating.score}
+                            onClick={() => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, score: star } : item))}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
+                          >
+                            <Star
+                              size={20}
+                              fill={star <= rating.score ? '#f59e0b' : 'none'}
+                              color={star <= rating.score ? '#f59e0b' : '#cbd5e1'}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      value={rating.evidenceNote}
+                      maxLength={400}
+                      onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
+                      placeholder="Evidence note (optional)"
+                      aria-label={`${rating.criterion} evidence note`}
+                    />
+                  </div>
+                ))}
               </div>
 
-              {/* 2. Interactive Ratings Criteria (1 to 5 Stars) */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16, backgroundColor: 'var(--gray-bg)', borderRadius: 12, border: '1px solid var(--gray-border)' }}>
-                <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-text-primary)', margin: 0 }}>
-                  Rating Criteria (1 = Weak, 5 = Exceptional)
-                </h4>
-
-                {/* Technical / Problem Solving Rating */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gray-text-primary)' }}>
-                    Technical & Problem Solving
-                  </span>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setTechRating(star)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
-                      >
-                        <Star 
-                          size={20} 
-                          fill={star <= techRating ? '#f59e0b' : 'none'} 
-                          color={star <= techRating ? '#f59e0b' : '#cbd5e1'} 
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Communication Rating */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gray-text-primary)' }}>
-                    Communication & Articulation
-                  </span>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setCommRating(star)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
-                      >
-                        <Star 
-                          size={20} 
-                          fill={star <= commRating ? '#f59e0b' : 'none'} 
-                          color={star <= commRating ? '#f59e0b' : '#cbd5e1'} 
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Culture Fit Rating */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gray-text-primary)' }}>
-                    Culture Alignment & Collaboration
-                  </span>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setCultureRating(star)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}
-                      >
-                        <Star 
-                          size={20} 
-                          fill={star <= cultureRating ? '#f59e0b' : 'none'} 
-                          color={star <= cultureRating ? '#f59e0b' : '#cbd5e1'} 
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. Detailed Interviewer Feedback & Notes */}
               <div>
-                <label style={labelStyle}>Structured Interviewer Notes & Feedback *</label>
+                <label style={labelStyle}>Overall feedback notes *</label>
                 <textarea
                   rows={5}
-                  placeholder="Provide detailed feedback on candidate strengths, problem-solving approach, technical answers, and key observations during the interview..."
-                  value={comments}
-                  onChange={(e) => setComments(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: 12,
-                    borderRadius: 10,
-                    border: '1px solid var(--gray-border)',
-                    backgroundColor: 'var(--gray-bg)',
-                    fontSize: 14,
-                    color: 'var(--gray-text-primary)',
-                    fontFamily: 'inherit',
-                    boxSizing: 'border-box'
-                  }}
+                  value={overallNotes}
+                  minLength={10}
+                  onChange={(event) => setOverallNotes(event.target.value)}
+                  placeholder="Summarize interview evidence and observations."
                   required
+                  style={{ width: '100%', padding: 12, borderRadius: 10, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' }}
                 />
               </div>
 
-              {/* 4. Submit Scorecard Action */}
+              <div>
+                <label style={labelStyle}>Concerns or gaps (optional)</label>
+                <textarea
+                  rows={2}
+                  value={concernsOrGaps}
+                  maxLength={600}
+                  onChange={(event) => setConcernsOrGaps(event.target.value)}
+                  style={{ width: '100%', padding: 12, borderRadius: 10, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' }}
+                />
+              </div>
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, paddingTop: 16, borderTop: '1px solid var(--gray-border)' }}>
                 <button
                   type="button"
