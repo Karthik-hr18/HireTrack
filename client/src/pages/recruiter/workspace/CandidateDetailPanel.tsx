@@ -6,11 +6,14 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   HelpCircle,
   Info,
   Sparkles,
+  X,
   XCircle
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { StageBadge } from '../../../components/ui/StageBadge';
 import { SkeletonLoader } from '../../../components/ui/SkeletonLoader';
 import { EmptyState } from '../../../components/ui/EmptyState';
@@ -1039,73 +1042,163 @@ const InterviewGuideSection: React.FC<{
   app: DetailApplication;
 }> = ({ app }) => {
   const guide = app.interviewGuide;
-  return (
-    <section className="pipeline-interview-guide" aria-labelledby="interview-guide-title">
-      <header className="pipeline-interview-guide__header">
-        <span className="pipeline-interview-guide__icon" aria-hidden="true">
-          <Sparkles size={16} />
-        </span>
-        <div className="pipeline-interview-guide__heading">
-          <h3 id="interview-guide-title">AI Interview Guide</h3>
-          <p>Tailored questions and grading cues from the Conduct Interview workspace.</p>
-        </div>
-        <span className="pipeline-interview-guide__badge">AI guide</span>
-      </header>
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
 
-      {guide ? (
-        <div className="pipeline-interview-guide__content">
-          {guide.focusAreas.length > 0 && (
-            <section className="pipeline-interview-guide__focus" aria-label="Interview focus areas">
-              <h4>Focus areas</h4>
-              <div className="pipeline-interview-guide__chips">
-                {guide.focusAreas.map((area) => <span key={area}>{area}</span>)}
+  useEffect(() => {
+    if (!isGuideOpen) return;
+
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setIsGuideOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    dialogRef.current?.focus();
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      document.body.style.overflow = previousBodyOverflow;
+      previousFocus?.focus();
+    };
+  }, [isGuideOpen]);
+
+  return (
+    <>
+      <section className="pipeline-interview-guide" aria-label="Interview guide and rubrics">
+        {guide ? (
+          <button
+            type="button"
+            className="pipeline-interview-guide__trigger"
+            aria-haspopup="dialog"
+            aria-expanded={isGuideOpen}
+            onClick={() => setIsGuideOpen(true)}
+          >
+            <span className="pipeline-interview-guide__icon" aria-hidden="true">
+              <Sparkles size={17} />
+            </span>
+            <span className="pipeline-interview-guide__heading">
+              <span className="pipeline-interview-guide__heading-title">Interview guide &amp; rubrics</span>
+              <span className="pipeline-interview-guide__heading-description">
+                Review tailored questions and scoring cues
+              </span>
+            </span>
+            <span className="pipeline-interview-guide__meta">
+              <span className="pipeline-interview-guide__badge">AI guide</span>
+              <span>
+                {guide.questions.length} {guide.questions.length === 1 ? 'question' : 'questions'}
+              </span>
+            </span>
+            <span className="pipeline-interview-guide__action">
+              View guide <ChevronRight size={17} aria-hidden="true" />
+            </span>
+          </button>
+        ) : (
+          <div className="pipeline-interview-guide__empty">
+            <p>The interview guide will appear here after it is generated in the Conduct Interview workspace.</p>
+          </div>
+        )}
+      </section>
+
+      {isGuideOpen && guide && createPortal(
+        <div
+          className="pipeline-guide-modal-overlay"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setIsGuideOpen(false);
+          }}
+        >
+          <div
+            ref={dialogRef}
+            className="pipeline-guide-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pipeline-guide-modal-title"
+            tabIndex={-1}
+          >
+            <header className="pipeline-guide-modal__header">
+              <div className="pipeline-guide-modal__title-wrap">
+                <span className="pipeline-interview-guide__icon" aria-hidden="true">
+                  <Sparkles size={17} />
+                </span>
+                <div>
+                  <h3 id="pipeline-guide-modal-title">Interview guide &amp; rubrics</h3>
+                  <p>
+                    {guide.questions.length} tailored {guide.questions.length === 1 ? 'question' : 'questions'}
+                    {guide.focusAreas.length > 0 && ` · ${guide.focusAreas.length} focus areas`}
+                  </p>
+                </div>
               </div>
-            </section>
-          )}
-          {guide.questions.length > 0 ? (
-            <div className="pipeline-interview-guide__questions">
-              {guide.questions.map((question, index) => (
-                <article key={question.id} className="pipeline-interview-guide__question">
-                  <div className="pipeline-interview-guide__question-meta">
-                    <span className="pipeline-interview-guide__competency">{question.competency}</span>
-                    <span>Question {index + 1}</span>
+              <button
+                type="button"
+                className="pipeline-guide-modal__close"
+                aria-label="Close interview guide"
+                onClick={() => setIsGuideOpen(false)}
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className="pipeline-guide-modal__content">
+              {guide.focusAreas.length > 0 && (
+                <section className="pipeline-interview-guide__focus" aria-label="Interview focus areas">
+                  <h4>Focus areas</h4>
+                  <div className="pipeline-interview-guide__chips">
+                    {guide.focusAreas.map((area) => <span key={area}>{area}</span>)}
                   </div>
-                  <details open={index === 0}>
-                    <summary>
-                      <span>{question.question}</span>
-                      <ChevronDown size={16} className="pipeline-interview-guide__chevron" aria-hidden="true" />
-                    </summary>
-                    <div className="pipeline-interview-guide__question-body">
-                      <p className="pipeline-interview-guide__reason">
-                        <Info size={15} aria-hidden="true" />
-                        <span><strong>Why this question</strong> {question.targetReason}</span>
-                      </p>
-                      <details className="pipeline-interview-guide__rubric">
+                </section>
+              )}
+              {guide.questions.length > 0 ? (
+                <div className="pipeline-interview-guide__questions">
+                  {guide.questions.map((question, index) => (
+                    <article key={question.id} className="pipeline-interview-guide__question">
+                      <div className="pipeline-interview-guide__question-meta">
+                        <span className="pipeline-interview-guide__competency">{question.competency}</span>
+                        <span>Question {index + 1}</span>
+                      </div>
+                      <details open={index === 0}>
                         <summary>
-                          <span>Show 1 / 3 / 5 rubric cues</span>
-                          <ChevronDown size={15} aria-hidden="true" />
+                          <span>{question.question}</span>
+                          <ChevronDown size={16} className="pipeline-interview-guide__chevron" aria-hidden="true" />
                         </summary>
-                        <div className="pipeline-interview-guide__rubric-grid">
-                          <div><h5>1 · Weak</h5><p>{question.rubricCues.weak_1}</p></div>
-                          <div><h5>3 · Meets bar</h5><p>{question.rubricCues.meetsBar_3}</p></div>
-                          <div><h5>5 · Exceptional</h5><p>{question.rubricCues.exceptional_5}</p></div>
+                        <div className="pipeline-interview-guide__question-body">
+                          <p className="pipeline-interview-guide__reason">
+                            <Info size={15} aria-hidden="true" />
+                            <span><strong>Why this question</strong> {question.targetReason}</span>
+                          </p>
+                          <details className="pipeline-interview-guide__rubric">
+                            <summary>
+                              <span>Show 1 / 3 / 5 rubric cues</span>
+                              <ChevronDown size={15} aria-hidden="true" />
+                            </summary>
+                            <div className="pipeline-interview-guide__rubric-grid">
+                              <div><h5>1 · Weak</h5><p>{question.rubricCues.weak_1}</p></div>
+                              <div><h5>3 · Meets bar</h5><p>{question.rubricCues.meetsBar_3}</p></div>
+                              <div><h5>5 · Exceptional</h5><p>{question.rubricCues.exceptional_5}</p></div>
+                            </div>
+                          </details>
                         </div>
                       </details>
-                    </div>
-                  </details>
-                </article>
-              ))}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="pipeline-interview-guide__empty">No tailored questions are available for this guide.</p>
+              )}
             </div>
-          ) : (
-            <p className="pipeline-interview-guide__empty">No tailored questions are available for this guide.</p>
-          )}
-        </div>
-      ) : (
-        <div className="pipeline-interview-guide__empty">
-          <p>The interview guide will appear here after it is generated in the Conduct Interview workspace.</p>
-        </div>
+          </div>
+        </div>,
+        document.body
       )}
-    </section>
+    </>
   );
 };
 
