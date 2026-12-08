@@ -1030,14 +1030,6 @@ const getRecommendationPresentation = (value: string): {
   return { label: label || 'Unknown', tone: 'neutral' };
 };
 
-const cardStyle: React.CSSProperties = {
-  marginBottom: 16,
-  padding: 18,
-  border: '1px solid var(--gray-border)',
-  borderRadius: 12,
-  background: '#fff'
-};
-
 const InterviewGuideSection: React.FC<{
   app: DetailApplication;
 }> = ({ app }) => {
