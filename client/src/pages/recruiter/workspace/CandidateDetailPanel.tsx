@@ -1035,11 +1035,6 @@ const cardStyle: React.CSSProperties = {
   background: '#fff'
 };
 
-const summaryCardStyle: React.CSSProperties = {
-  ...cardStyle,
-  padding: 24
-};
-
 const InterviewGuideSection: React.FC<{
   app: DetailApplication;
 }> = ({ app }) => {
@@ -1168,7 +1163,7 @@ const AiInterviewSummaryPanel: React.FC<{
   };
 
   return (
-    <section className="interview-summary" style={summaryCardStyle} aria-labelledby="ai-interview-summary-title">
+    <section className="interview-summary" aria-labelledby="ai-interview-summary-title">
       <div className="interview-summary__header">
         <div className="interview-summary__heading">
           <span className="interview-summary__icon" aria-hidden="true">
@@ -1235,7 +1230,7 @@ const AiInterviewSummaryPanel: React.FC<{
           )}
 
           {executiveSummary && (
-            <section className="interview-summary__section" aria-labelledby="interview-summary-executive-title">
+            <section className="interview-summary__section interview-summary__section--executive" aria-labelledby="interview-summary-executive-title">
               <h4 id="interview-summary-executive-title" className="interview-summary__eyebrow">Executive summary</h4>
               <p className="interview-summary__body">{executiveSummary}</p>
             </section>
