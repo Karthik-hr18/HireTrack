@@ -19,14 +19,15 @@ vi.mock('../services/aiClient', () => ({
 
 const createSubmittedScorecard = (
   overallRecommendation: 'hire' | 'no_hire',
-  overallNotes: string
+  overallNotes: string,
+  communicationAndCultureScore = 4
 ) => ({
   stageName: 'Technical Interview',
   overallRecommendation,
   criteriaRatings: [
     { criterion: 'Technical & Problem Solving', score: 4, evidenceNote: 'Explained tradeoffs.' },
-    { criterion: 'Communication & Articulation', score: 4, evidenceNote: '' },
-    { criterion: 'Culture Alignment & Collaboration', score: 4, evidenceNote: '' },
+    { criterion: 'Communication & Articulation', score: communicationAndCultureScore, evidenceNote: '' },
+    { criterion: 'Culture Alignment & Collaboration', score: communicationAndCultureScore, evidenceNote: '' },
     { criterion: 'Role-Specific Depth', score: 4, evidenceNote: '' }
   ],
   questionResponses: [],
@@ -262,7 +263,7 @@ describe('Scorecard Submission & Collapsed Hiring Decision Tests', () => {
     const req = {
       user: { id: adminId, email: 'admin@test-scorecard.com', role: 'admin', isEmailVerified: true },
       params: { id: interview2Id },
-      body: createSubmittedScorecard('hire', 'Great collaboration and communication, verified expectations.')
+      body: createSubmittedScorecard('hire', 'Great collaboration and communication, verified expectations.', 5)
     } as unknown as Request;
 
     let responseStatus = 0;

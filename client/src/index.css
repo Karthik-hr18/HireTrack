@@ -2602,6 +2602,210 @@ input:focus, select:focus, textarea:focus {
   padding: 8px 12px;
 }
 
+.interview-workspace__layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.interview-workspace__sidebar,
+.interview-workspace__form-card {
+  min-width: 0;
+}
+
+.interview-workspace__header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.interview-workspace__guide-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.interview-workspace__guide-action {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.interview-workspace__field-label {
+  margin-bottom: 0;
+}
+
+.interview-workspace__field {
+  display: grid;
+  gap: 6px;
+}
+
+.interview-workspace__field input,
+.interview-workspace__field select,
+.interview-workspace__field textarea {
+  width: 100%;
+  font-size: 14px;
+  border-color: var(--gray-border);
+  border-radius: var(--radius-input);
+  background-color: var(--gray-bg);
+}
+
+.interview-workspace__field input,
+.interview-workspace__field select {
+  min-height: 42px;
+}
+
+.interview-workspace__field textarea {
+  min-height: 84px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.interview-workspace__field input::placeholder,
+.interview-workspace__field textarea::placeholder {
+  color: var(--gray-text-muted);
+  opacity: 0.8;
+}
+
+.interview-workspace__secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--gray-border);
+  border-radius: var(--radius-default);
+  background: var(--gray-surface);
+  color: var(--gray-text-primary);
+  font: 600 14px var(--font-sans);
+  cursor: pointer;
+  transition: background-color var(--transition-speed), border-color var(--transition-speed);
+}
+
+.interview-workspace__secondary-button:hover {
+  background-color: var(--gray-bg);
+  border-color: #cbd5e1;
+}
+
+.interview-workspace__secondary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.interview-workspace__back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-default);
+  background: transparent;
+  color: var(--gray-text-muted);
+  font: 600 14px var(--font-sans);
+  cursor: pointer;
+}
+
+.interview-workspace__back-button:hover {
+  color: var(--accent);
+  background-color: var(--accent-glow);
+}
+
+.interview-workspace__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gray-border);
+}
+
+.interview-summary__generate {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.interview-summary__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.interview-workspace__empty,
+.interview-summary__empty {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--gray-border);
+  border-radius: var(--radius-default);
+  background-color: var(--gray-bg);
+  color: var(--gray-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.interview-summary__scorecard {
+  padding: 14px;
+  border: 1px solid var(--gray-border);
+  border-radius: var(--radius-default);
+  background-color: var(--gray-bg);
+}
+
+.interview-summary__recommendation {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid rgba(79, 70, 229, 0.18);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-glow);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .interview-workspace__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .interview-workspace__header-inner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .interview-workspace__guide-header {
+    flex-direction: column;
+  }
+
+  .interview-summary__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .interview-workspace__guide-action {
+    width: 100%;
+  }
+
+  .interview-summary__generate {
+    width: 100%;
+  }
+
+  .interview-workspace__actions {
+    flex-direction: column-reverse;
+  }
+
+  .interview-workspace__actions > button {
+    width: 100%;
+  }
+}
+
 /* ─────────────────────────────────────────────
    RIGHT SIDE DRAWER PANEL (for creating/editing jobs)
    ───────────────────────────────────────────── */

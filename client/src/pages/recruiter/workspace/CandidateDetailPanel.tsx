@@ -818,8 +818,8 @@ const TabContent: React.FC<TabContentProps> = ({
                     canConductInterview ? (
                       <Link
                         to={`/admin/interviews/${iv._id}/conduct`}
-                        className="btn-primary-sm"
-                        style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '6px 14px' }}
+                        className="api-btn"
+                        style={{ textDecoration: 'none', gap: 6 }}
                       >
                         Conduct {iv.type === 'technical' ? 'Technical' : 'HR'} Interview &rarr;
                       </Link>
@@ -866,8 +866,8 @@ const TabContent: React.FC<TabContentProps> = ({
               {canConductInterview ? (
                 <Link 
                   to={`/admin/interviews/${activeInterview._id}/conduct`}
-                  className="btn-primary-sm"
-                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
+                  className="api-btn"
+                  style={{ textDecoration: 'none', gap: 6, whiteSpace: 'nowrap' }}
                 >
                   Conduct Interview &rarr;
                 </Link>
@@ -1093,19 +1093,19 @@ const AiInterviewSummaryPanel: React.FC<{
   };
 
   return (
-    <section style={cardStyle} aria-labelledby="ai-interview-summary-title">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+    <section className="interview-summary" style={cardStyle} aria-labelledby="ai-interview-summary-title">
+      <div className="interview-summary__header">
         <h3 id="ai-interview-summary-title" style={{ margin: 0, fontSize: 16 }}>AI Hiring Summary Draft</h3>
         {!summary && scorecardCount > 0 && app.aiInterviewSummaryStatus !== 'PENDING' && (
-          <button type="button" className="btn-primary-sm" onClick={generate} disabled={generating}>
-            {generating ? 'Generating…' : 'Generate Summary'}
+          <button type="button" className="api-btn interview-summary__generate" onClick={generate} disabled={generating}>
+            {generating ? 'Drafting summary…' : 'Generate AI summary'}
           </button>
         )}
       </div>
       {error && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{error}</p>}
       {!summary && app.aiInterviewSummaryStatus === 'FAILED' && (
         <p role="status" style={{ color: 'var(--error)', fontSize: 13 }}>
-          {app.aiInterviewSummaryError || 'The AI summary could not be generated. Use Generate Summary to retry.'}
+          {app.aiInterviewSummaryError || 'The AI summary could not be generated. Select Generate AI summary to retry.'}
         </p>
       )}
       {!summary && app.aiInterviewSummaryStatus === 'PENDING' && (
@@ -1114,8 +1114,8 @@ const AiInterviewSummaryPanel: React.FC<{
         </p>
       )}
       {!summary && scorecardCount === 0 && (
-        <p style={{ color: 'var(--gray-text-muted)', fontSize: 12 }}>
-          The summary can be generated after an interviewer submits an evaluation scorecard.
+        <p className="interview-summary__empty">
+          The AI draft will be available here after an interviewer submits a scorecard.
         </p>
       )}
       {summary && (
@@ -1143,10 +1143,10 @@ const EmbeddedScorecardList: React.FC<{ scorecards: ApplicationScorecardEntity[]
     <h3 id="saved-application-scorecards" style={{ margin: '0 0 12px', fontSize: 16 }}>Saved Evaluations</h3>
     <div style={{ display: 'grid', gap: 10 }}>
       {scorecards.map((scorecard, index) => (
-        <article key={scorecard._id ?? `${scorecard.stageName}-${index}`} style={{ padding: 14, borderRadius: 9, background: 'var(--gray-surface)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+        <article key={scorecard._id ?? `${scorecard.stageName}-${index}`} className="interview-summary__scorecard">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
             <strong>{scorecard.stageName}</strong>
-            <strong>{RECOMMENDATIONS.find((item) => item.value === scorecard.overallRecommendation)?.label}</strong>
+            <span className="interview-summary__recommendation">{RECOMMENDATIONS.find((item) => item.value === scorecard.overallRecommendation)?.label}</span>
           </div>
           <p style={{ fontSize: 12 }}>{scorecard.overallNotes}</p>
           {scorecard.criteriaRatings.map((rating) => (

@@ -284,7 +284,7 @@ export const ConductInterviewPage: React.FC = () => {
           <button 
             type="button" 
             onClick={() => navigate('/recruiter/candidates')}
-            className="btn-primary-md"
+            className="api-btn"
           >
             Return to Candidate Pipeline
           </button>
@@ -342,7 +342,7 @@ export const ConductInterviewPage: React.FC = () => {
                 ) : summaryError ? (
                   <section style={{ textAlign: 'left', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: 16, marginBottom: 20 }}>
                     <p role="alert" style={{ margin: '0 0 10px', fontSize: 13, color: '#9a3412' }}>{summaryError}</p>
-                    <button type="button" className="btn-primary-sm" onClick={handleRetrySummary} disabled={summaryRetrying}>
+                    <button type="button" className="api-btn" onClick={handleRetrySummary} disabled={summaryRetrying}>
                       {summaryRetrying ? 'Retrying summary…' : 'Retry AI Summary'}
                     </button>
                   </section>
@@ -356,7 +356,7 @@ export const ConductInterviewPage: React.FC = () => {
                   {isTech && (overallRecommendation === 'strong_hire' || overallRecommendation === 'hire') && (
                     <button
                       type="button"
-                      className="btn-primary-md"
+                      className="api-btn"
                       onClick={() => setShowHrScheduler(true)}
                       style={{ width: '100%', padding: '12px 20px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14, fontWeight: 700 }}
                     >
@@ -367,7 +367,7 @@ export const ConductInterviewPage: React.FC = () => {
                   {!isTech && (overallRecommendation === 'strong_hire' || overallRecommendation === 'hire') && (
                     <button
                       type="button"
-                      className="btn-primary-md"
+                      className="api-btn"
                       onClick={async () => {
                         try {
                           await fetch(`${apiUrl}/api/applications/${app?._id || id}/advance`, {
@@ -385,7 +385,7 @@ export const ConductInterviewPage: React.FC = () => {
 
                   <button
                     type="button"
-                    className="btn-ghost"
+                    className="interview-workspace__secondary-button"
                     onClick={() => navigate('/recruiter/candidates')}
                     style={{ width: '100%', padding: '12px 20px', borderRadius: 10, fontSize: 14 }}
                   >
@@ -402,15 +402,15 @@ export const ConductInterviewPage: React.FC = () => {
   }
 
   return (
-    <div style={{ backgroundColor: 'var(--gray-bg)', minHeight: '100vh', paddingBottom: 60 }}>
+    <div className="interview-workspace" style={{ backgroundColor: 'var(--gray-bg)', minHeight: '100vh', paddingBottom: 60 }}>
       {/* ── TOP HEADER ──────────────────────────────────────────────────────── */}
       <header style={{ backgroundColor: '#ffffff', borderBottom: '1px solid var(--gray-border)', padding: '16px 24px', position: 'sticky', top: 0, zIndex: 10 }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="interview-workspace__header-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <button
               type="button"
               onClick={() => navigate('/recruiter/candidates')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--gray-text-muted)', fontSize: 14, fontWeight: 600 }}
+              className="interview-workspace__back-button"
             >
               <ArrowLeft size={18} />
               <span>Back to Pipeline</span>
@@ -447,13 +447,13 @@ export const ConductInterviewPage: React.FC = () => {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 24, alignItems: 'start' }}>
+        <div className="interview-workspace__layout">
           
           {/* ── LEFT COLUMN: CANDIDATE SUMMARY & INTEL ───────────────────── */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="interview-workspace__sidebar" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             
             {/* Candidate Identity Card */}
-            <div style={cardStyle}>
+            <div className="interview-workspace__form-card" style={cardStyle}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
                 <div style={{ width: 52, height: 52, borderRadius: '50%', backgroundColor: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800 }}>
                   {candidate?.name ? candidate.name.charAt(0).toUpperCase() : 'C'}
@@ -518,7 +518,7 @@ export const ConductInterviewPage: React.FC = () => {
             </div>
 
             {/* Interview Schedule Details */}
-            <div style={cardStyle}>
+            <div className="interview-workspace__form-card" style={cardStyle}>
               <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gray-text-primary)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Clock size={16} style={{ color: 'var(--accent)' }} /> Interview Schedule Details
               </h4>
@@ -537,7 +537,7 @@ export const ConductInterviewPage: React.FC = () => {
           </div>
 
           {/* ── RIGHT COLUMN: INTERACTIVE EVALUATION & SCORECARD FORM ────── */}
-          <div style={cardStyle}>
+          <div className="interview-workspace__form-card" style={cardStyle}>
             <div style={{ marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--gray-border)' }}>
               <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--gray-text-primary)', marginBottom: 4 }}>
                 Candidate Evaluation Scorecard
@@ -548,15 +548,16 @@ export const ConductInterviewPage: React.FC = () => {
             </div>
 
             <section style={{ marginBottom: 24, padding: 16, borderRadius: 12, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+              <div className="interview-workspace__guide-header">
                 <div>
                   <h3 style={{ margin: 0, fontSize: 16, color: 'var(--gray-text-primary)' }}>AI Interview Guide & Rubrics</h3>
                   <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--gray-text-muted)' }}>
                     Generate a guide tailored to the job and candidate resume. Review the rubric cues during the interview.
                   </p>
                 </div>
-                <button type="button" className="btn-primary-sm" onClick={handleGenerateGuide} disabled={guideLoading}>
-                  {guideLoading ? 'Generating…' : guide ? 'Regenerate Guide' : 'Generate Interview Guide'}
+                <button type="button" className="api-btn interview-workspace__guide-action" onClick={handleGenerateGuide} disabled={guideLoading}>
+                  <Sparkles size={15} />
+                  {guideLoading ? 'Generating guide…' : guide ? 'Regenerate guide' : 'Generate guide'}
                 </button>
               </div>
               {guideError && <p role="alert" style={{ color: 'var(--error)', fontSize: 13 }}>{guideError}</p>}
@@ -587,8 +588,8 @@ export const ConductInterviewPage: React.FC = () => {
                         </details>
                         {response && (
                           <div style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', gap: 8, marginTop: 12 }}>
-                            <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
-                              Rating
+                            <label className="interview-workspace__field-label interview-workspace__field" style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                              Question rating (optional)
                               <select
                                 value={response.score}
                                 onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, score: event.target.value ? Number(event.target.value) : '' } : item))}
@@ -597,12 +598,13 @@ export const ConductInterviewPage: React.FC = () => {
                                 {[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}
                               </select>
                             </label>
-                            <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                            <label className="interview-workspace__field-label interview-workspace__field" style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600 }}>
                               Answer evidence (optional)
                               <input
                                 value={response.answerNote}
                                 maxLength={400}
                                 onChange={(event) => setQuestionResponses((previous) => previous.map((item) => item.questionId === question.id ? { ...item, answerNote: event.target.value } : item))}
+                                placeholder="Add a brief note about the candidate's answer"
                               />
                             </label>
                           </div>
@@ -612,8 +614,8 @@ export const ConductInterviewPage: React.FC = () => {
                   })}
                 </div>
               ) : (
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--gray-text-muted)' }}>
-                  No guide generated yet. Generate it here to show tailored questions and scoring rubrics.
+                <p className="interview-workspace__empty" style={{ margin: 0 }}>
+                  No interview guide yet. Generate one to see tailored questions and grading rubrics for this candidate.
                 </p>
               )}
             </section>
@@ -626,7 +628,7 @@ export const ConductInterviewPage: React.FC = () => {
 
             <form onSubmit={handleSubmitScorecard} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
               
-              <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+              <label className="interview-workspace__field-label interview-workspace__field" style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
                 Overall recommendation *
                 <select
                   value={overallRecommendation}
@@ -642,7 +644,7 @@ export const ConductInterviewPage: React.FC = () => {
               <div style={{ display: 'grid', gap: 14, padding: 16, backgroundColor: 'var(--gray-bg)', borderRadius: 12, border: '1px solid var(--gray-border)' }}>
                 <h3 style={{ margin: 0, fontSize: 14, color: 'var(--gray-text-primary)' }}>Competency ratings (1 = Weak, 5 = Exceptional)</h3>
                 {criteriaRatings.map((rating, index) => (
-                  <div key={rating.criterion} style={{ display: 'grid', gap: 8, paddingBottom: 12, borderBottom: index < criteriaRatings.length - 1 ? '1px solid var(--gray-border)' : 'none' }}>
+                  <div key={rating.criterion} className="interview-workspace__field" style={{ display: 'grid', gap: 8, paddingBottom: 12, borderBottom: index < criteriaRatings.length - 1 ? '1px solid var(--gray-border)' : 'none' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                       <strong style={{ fontSize: 13, color: 'var(--gray-text-primary)' }}>{rating.criterion}</strong>
                       <div style={{ display: 'flex', gap: 4 }}>
@@ -668,50 +670,50 @@ export const ConductInterviewPage: React.FC = () => {
                       value={rating.evidenceNote}
                       maxLength={400}
                       onChange={(event) => setCriteriaRatings((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, evidenceNote: event.target.value } : item))}
-                      placeholder="Evidence note (optional)"
+                      placeholder="Example or evidence observed (optional)"
                       aria-label={`${rating.criterion} evidence note`}
                     />
                   </div>
                 ))}
               </div>
 
-              <div>
+              <div className="interview-workspace__field">
                 <label style={labelStyle}>Overall feedback notes *</label>
                 <textarea
                   rows={5}
                   value={overallNotes}
                   minLength={10}
                   onChange={(event) => setOverallNotes(event.target.value)}
-                  placeholder="Summarize interview evidence and observations."
+                  placeholder="Summarize the evidence you heard, specific examples, and how they relate to the role."
                   required
                   style={{ width: '100%', padding: 12, borderRadius: 10, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' }}
                 />
               </div>
 
-              <div>
+              <div className="interview-workspace__field">
                 <label style={labelStyle}>Concerns or gaps (optional)</label>
                 <textarea
                   rows={2}
                   value={concernsOrGaps}
                   maxLength={600}
                   onChange={(event) => setConcernsOrGaps(event.target.value)}
+                  placeholder="Note any specific gaps, risks, or follow-up areas."
                   style={{ width: '100%', padding: 12, borderRadius: 10, border: '1px solid var(--gray-border)', backgroundColor: 'var(--gray-bg)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' }}
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, paddingTop: 16, borderTop: '1px solid var(--gray-border)' }}>
+              <div className="interview-workspace__actions">
                 <button
                   type="button"
                   onClick={() => navigate('/recruiter/candidates')}
-                  className="btn-ghost"
-                  style={{ padding: '10px 20px', borderRadius: 10 }}
+                  className="interview-workspace__secondary-button"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-primary-md"
+                  className="api-btn"
                   style={{ padding: '10px 24px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', gap: 8 }}
                 >
                   <Send size={16} />
@@ -749,5 +751,5 @@ const labelStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 700,
   color: 'var(--gray-text-primary)',
-  marginBottom: 8
+  marginBottom: 0
 };
